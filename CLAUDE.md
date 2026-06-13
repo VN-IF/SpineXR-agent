@@ -44,8 +44,9 @@ make eval       # eval suite — có từ AG-12
 make deploy     # Modal — có từ AG-91
 ```
 
-- Windows: chạy `make` qua **Git Bash** (choco make có sẵn trên máy dev). PowerShell chạy được các target không cần env-prefix.
-- Python local 3.12 OK (`requires-python >=3.11`); Docker image pin 3.11.
+- **Môi trường dev = WSL Ubuntu** (Python 3.12.3). Repo nằm trên ổ Windows, truy cập qua `/mnt/d/.../SpineXR-agent`; `.venv` là venv **Linux** (`.venv/bin`, KHÔNG phải `.venv/Scripts`). Chạy `make` trong WSL.
+- Makefile auto-detect OS: Linux/WSL bootstrap bằng `python3` (Ubuntu không có alias `python`), Windows bằng `python`; `VENV_BIN` chọn `bin` vs `Scripts` tương ứng. Nếu lỡ tạo venv Windows trên path này → xoá (`.venv`) rồi `make setup` lại trong WSL.
+- Python 3.12 OK (`requires-python >=3.11`); Docker image pin 3.11.
 
 ## Quy trình ticket
 

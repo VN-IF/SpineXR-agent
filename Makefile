@@ -4,13 +4,15 @@
 
 ifeq ($(OS),Windows_NT)
 VENV_BIN := .venv/Scripts
+BOOTSTRAP_PY := python        # Windows: the launcher is `python`
 else
 VENV_BIN := .venv/bin
+BOOTSTRAP_PY := python3       # Linux/WSL/macOS: Ubuntu ships only `python3`
 endif
 PY := $(VENV_BIN)/python
 
 setup:               ## Create venv + install dependencies
-	python -m venv .venv
+	$(BOOTSTRAP_PY) -m venv .venv
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -r requirements.txt
 
