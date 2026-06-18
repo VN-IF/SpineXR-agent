@@ -1,86 +1,83 @@
-# SpineXR Agent — Ticket Tracker
+# SpineXR Agent — Ticket Tracker (GIAI ĐOẠN 1 — Trial)
 
-> Nguồn: `spec-agent.md` mục 12. Cập nhật cột **Trạng thái** khi ticket hoàn thành (PR merged).
-> Quy tắc: 1 ticket = 1 branch (`ag/AG-XXX-mo-ta-ngan`) = 1 PR. Làm **tuần tự theo pha**, ticket chỉ bắt đầu khi mọi dependency đã merge.
-> Sau mỗi 🏁 milestone: dừng lại, demo cho user, chờ xác nhận trước khi sang pha tiếp theo.
+> Nguồn: **spec-phase-1.md** mục 7. Repo này chỉ làm các ticket **AG-P1-***; các ticket khác liệt kê để thấy dependency cross-repo.
+> Quy tắc: 1 ticket = 1 branch (`p1/agent-<id>-mo-ta`) = 1 PR. Làm tuần tự; ticket chỉ bắt đầu khi deps đã merge.
+> GĐ1 = bản gọn: **Gemini Flash + LangGraph**, 3 node (orchestrator→synthesizer→verifier), stateless, KHÔNG tools/Pinecone/RAG/session. Mọi thứ đó để **GĐ2** (xem spec-phase-2.md, KHÔNG làm bây giờ).
 
-**Chú giải**: ✅ Done · 🔄 Đang làm · ⬜ Chưa làm
+**Chú giải**: ✅ Done · 🔄 Đang làm · ⬜ Chưa làm · ⚠️ Có "Mở" cần user chốt
 
-## PHA 0 — Foundation
+---
 
-| Ticket | Repo | Mô tả | Deps | Trạng thái |
-|---|---|---|---|---|
-| AG-01 | agent | Scaffold repo: cấu trúc mục 4, app factory, config, /health, Dockerfile, Makefile, ruff+pytest | — | ✅ 2026-06-11 |
-| AG-02 | agent | LLM client (**Mistral**) + Langfuse tracing | AG-01 | ✅ 2026-06-13 |
-| AG-03 | agent | Backend client (httpx+tenacity) + safety core (disclaimer, injection check) | AG-01 | ⬜ |
-| BE-AG-01 | backend | Alembic migration 3 bảng: agent_sessions, agent_messages, agent_tool_calls | — | ⬜ |
-| BE-AG-02 | backend | core/agent_client.py + SSE proxy helper + agent_service skeleton | BE-AG-01 | ⬜ |
+## SpineXR-agent (repo này) — tickets AG-P1-*
 
-## PHA 1 — Diagnostic Copilot
+| Ticket | Mô tả | Deps | Trạng thái |
+|---|---|---|---|
+| **AG-P1-01** | Scaffold + health + config + **LLM client (Gemini)** + Langfuse. AC: `make dev`, `/health` ok, stream response thật (`@llm`), trace lên Langfuse; provider abstraction. | — | 🔄 **phần lớn xong** (tái dùng AG-01 + AG-02). **Còn lại**: thêm `GeminiClient` + đặt default · thêm dep `langgraph` · env Gemini · Modal→Fly.io · bỏ scaffold thừa (tools/rag) |
+| **AG-P1-02** | Safety core `core/safety.py`: disclaimer enforce (append nếu thiếu) + forbidden-pattern check. AC: unit test mỗi rule; thiếu disclaimer → tự append + log. | AG-P1-01 | ⬜ |
+| **AG-P1-03** | Graph gọn (LangGraph) + endpoints. `orchestrator→synthesizer→verifier` (loop có giới hạn); `prompts/` đầy đủ (guardrails, system_chat, system_report, system_verifier); `POST /v1/chat/respond` (SSE), `POST /v1/report/generate`. AC: result_json mẫu 3 lesion → chat đúng tiếng Việt + disclaimer; báo cáo sinh được; verifier chặn khẳng định chẩn đoán (adversarial). | AG-P1-02 | ⬜ |
+| **AG-P1-04** | Eval gọn. Golden set ~20 case (chat + report); judge safety/disclaimer/grounding; `make eval`. AC: safety 100%, grounding ≥95%. | AG-P1-03 | ⬜ |
 
-| Ticket | Repo | Mô tả | Deps | Trạng thái |
-|---|---|---|---|---|
-| AG-10 | agent | Copilot agent + prompts (guardrails.md, system_copilot.md) | AG-02, AG-03 | ⬜ |
-| AG-11 | agent | POST /v1/copilot/explain (SSE) | AG-10 | ⬜ |
-| BE-AG-10 | backend | POST /v1/runs/:id/explain (authorize, session+2 messages, proxy SSE, audit, rate limit 20/h) | BE-AG-02, AG-11 | ⬜ |
-| BE-AG-04 | backend | core/redaction.py — PII redaction (phone VN, email, CMND/CCCD, patient_code) | BE-AG-10 | ⬜ |
-| FE-AG-10 | frontend | Nút "Giải thích kết quả" + CopilotPanel + useAgentStream + AgentDisclaimer | BE-AG-10 | ⬜ |
-| AG-12 | agent | Eval harness v1 + 30 golden cases copilot + judges + `make eval` | AG-10 | ⬜ |
+### Việc còn lại của AG-P1-01 (chi tiết, làm tiếp ngay)
+1. Verify SDK Gemini bằng introspection (`google-genai` vs `google-generativeai`) → chốt + pin version.
+2. `GeminiClient(LLMClient)` trong `core/llm_client.py`; `build_llm_client` đọc `LLM_PROVIDER` (default `gemini`); giữ `MistralClient`.
+3. `config.py` + `.env.example`: thêm `GEMINI_API_KEY`, `LLM_MODEL` default model Gemini; bỏ/giữ Mistral var (giữ, optional).
+4. Thêm `langgraph` vào requirements (chuẩn bị AG-P1-03).
+5. Makefile `deploy` Modal→Fly.io; Dockerfile giữ (port 8001).
+6. Bỏ scaffold thừa GĐ2: `app/tools/`, `app/rag/`, `app/schemas/` (giữ nếu cần) — dọn cho gọn GĐ1; thêm `app/graph/` rỗng.
+7. `make test-llm` đổi yêu cầu key `GEMINI_API_KEY`.
 
-🏁 **Milestone Pha 1**: bác sĩ bấm nút → giải thích tiếng Việt stream về, có disclaimer, audit trail, eval xanh. **DỪNG — demo + chờ user xác nhận.**
+---
 
-## PHA 2 — Multi-modal Reasoning
+## Cross-repo GĐ1 (để thấy dependency — KHÔNG làm ở repo này)
 
-| Ticket | Repo | Mô tả | Deps | Trạng thái |
-|---|---|---|---|---|
-| AG-20 | agent | Tool registry (@tool, whitelist per mode) + AgentRunner loop | AG-12 | ⬜ |
-| AI-AG-20 | ai | POST /retrieve/similar (embedding → Pinecone query) | — (song song được) | ⬜ |
-| BE-AG-20 | backend | Internal endpoints: runs/:id, cases/:id (redacted), audit + case-scope verify | BE-AG-04 | ⬜ |
-| AG-21 | agent | Tools: inference (get_run_result, get_case_history, get_annotations) + retrieval (find_similar_cases) | AG-20, AI-AG-20, BE-AG-20 | ⬜ |
-| AG-22 | agent | Hybrid RAG guidelines (dense Pinecone + BM25 + bge-reranker) — ⚠️ HỎI USER về corpus trước khi crawl | AG-20 | ⬜ |
-| AG-23 | agent | Reasoning agent + endpoint + golden set 20 cases | AG-21, AG-22 | ⬜ |
-| BE-AG-21 | backend | POST /v1/runs/:id/analyze (rate limit 10/h, audit agent.analyze) | AG-23 | ⬜ |
-| FE-AG-20 | frontend | Nút "Phân tích sâu" + ReasoningPanel + ToolCallBadge | AG-23 | ⬜ |
+### SpineXR-ai
+| Ticket | Mô tả | Trạng thái |
+|---|---|---|
+| AI-P1-01 | Xác nhận & khóa contract output JSON `/predict` (mục 6.4), không kèm metadata ảnh | ⬜ |
 
-🏁 **Milestone Pha 2**: agent tự gọi similar cases + guidelines → phân tích có trích nguồn. **DỪNG — demo + chờ xác nhận.**
+### SpineXR-backend (luồng ephemeral trial, KHÔNG persist)
+| Ticket | Mô tả | Deps | Trạng thái |
+|---|---|---|---|
+| BE-P1-01 | PII detector `core/deid_detector.py` (metadata scan + OCR chữ in chìm) | — | ⬜ |
+| BE-P1-02 | Redaction `core/redaction.py` (≥15 pattern: ĐT VN, email, CMND/CCCD, tên) | — | ⬜ |
+| BE-P1-03 | `POST /v1/trial/infer` ephemeral (detector→YOLO→JSON, KHÔNG lưu gì) | BE-P1-01, AI-P1-01 | ⬜ |
+| BE-P1-04 | Migration `trial_feedback` (ẩn danh) + endpoint feedback | — | ⬜ |
+| BE-P1-05 | Agent client + dispatch: `POST /v1/trial/chat` (SSE), `/v1/trial/report`; redact chat input | BE-P1-02, **AG-P1-03** | ⬜ |
+| BE-P1-06 | Audit + rate limit (không log PII) | BE-P1-03..05 | ⬜ |
 
-## PHA 3 — Clinical Chat
+### SpineXR-frontend
+| Ticket | Mô tả | Deps | Trạng thái |
+|---|---|---|---|
+| FE-P1-01 | De-id module + flag `NEXT_PUBLIC_DEIDENTIFY=on` (chặn DICOM, strip EXIF, chữ in chìm) | — | ⬜ ⚠️ chữ in chìm: cách làm Mở |
+| FE-P1-02 | Upload + render overlay bbox + nhãn + confidence | FE-P1-01, BE-P1-03 | ⬜ |
+| FE-P1-03 | Chat UI (SSE) in-memory + disclaimer cố định | BE-P1-05, AG-P1-03 | ⬜ |
+| FE-P1-04 | Báo cáo + (⚠️ tùy chọn) export PDF/Word | BE-P1-05 | ⬜ |
+| FE-P1-05 | Form đánh giá ẩn danh (rating + comment + cảnh báo không nhập định danh) | BE-P1-04 | ⬜ |
 
-| Ticket | Repo | Mô tả | Deps | Trạng thái |
-|---|---|---|---|---|
-| BE-AG-30 | backend | Session CRUD + messages endpoint + token budget (429) + rate limit 30 msg/h | Pha 2 ✔ | ⬜ |
-| AG-30 | agent | Clinical agent multi-turn + golden set 25 hội thoại (≥8 adversarial, safety 100%) | BE-AG-30 | ⬜ |
-| FE-AG-30 | frontend | ChatDrawer + MessageList + khôi phục history + thông báo budget | AG-30 | ⬜ |
+### Xuyên suốt
+| Ticket | Mô tả | Trạng thái |
+|---|---|---|
+| P1-CI | GitHub Actions mỗi repo: lint + test + (agent: eval mock) | ⬜ |
+| P1-DEPLOY | Backend + Agent → **Fly.io EU**; Neon EU; Modal giữ nguyên. Secrets qua env | ⬜ |
+| P1-DOCS | README + mục "Data Flow & Privacy" (3 luồng mục 4.4) cho compliance | 🔄 (README stub có) |
 
-🏁 **Milestone Pha 3**: chat về case, agent dùng tools, mọi message có vết DB + Langfuse. **DỪNG — demo + chờ xác nhận.**
+---
 
-## PHA 4 — Workflow Suggestions (suggestion-only)
+## ⚠️ Quyết định "Mở" của GĐ1 cần user/team chốt (spec-phase-1 mục 9)
 
-| Ticket | Repo | Mô tả | Deps | Trạng thái |
-|---|---|---|---|---|
-| AG-40 | agent | Workflow agent — structured JSON suggestions, KHÔNG action tool, golden set 15 cases | Pha 3 ✔ | ⬜ |
-| BE-AG-40 | backend | 2 endpoints admin + lưu suggestions + audit | AG-40 | ⬜ |
-| FE-AG-40 | frontend | Trang /admin/agent — bảng suggestions, nút Áp dụng/Bỏ qua (admin tự quyết) | AG-40 | ⬜ |
+| # | Quyết định | Mặc định đề xuất | Ảnh hưởng repo agent? |
+|---|---|---|---|
+| 1 | Xử lý chữ in chìm: quy trình (A) vs kỹ thuật (B) | (A) cho trial nhỏ | Không (frontend) |
+| 2 | Model Gemini cụ thể + route phần quan trọng sang model mạnh hơn | Benchmark VN y khoa | **CÓ** — chốt ở AG-P1-01/04 |
+| 3 | Có làm RAG guidelines ở GĐ1 không | KHÔNG, để GĐ2 | CÓ (mặc định bỏ) |
+| 4 | Export báo cáo PDF/Word | Có nút nếu kịp | Gián tiếp (frontend) |
+| 5 | Field form đánh giá | rating phát hiện + rating báo cáo + comment | Không (frontend) |
+| 6 | Trial cần auth bác sĩ (đăng nhập/token) không | Token mới nhẹ | Gián tiếp |
+| 7 | **Consent/IRB với bệnh viện** | **BẮT BUỘC trước ảnh thật** | Không (pháp lý) |
+| 8 | Benchmark Gemini vs Qwen vs Mistral tiếng Việt y khoa | Làm trước khi chốt model | **CÓ** — abstraction đã sẵn |
 
-🏁 **Milestone Pha 4**: admin trigger → xem → tự quyết áp dụng. Agent không bao giờ tự action.
+---
 
-## Xuyên suốt
+## GĐ2 — để sau (tóm tắt, KHÔNG làm bây giờ)
 
-| Ticket | Repo | Mô tả | Khi nào | Trạng thái |
-|---|---|---|---|---|
-| AG-90 | agent | CI pipeline (GitHub Actions: lint, test, eval mock-judge, build Docker) | Tuần 1 | ⬜ |
-| AG-91 | agent | Deploy Modal (CPU, min_containers=0, staging + prod riêng) | Cuối Pha 1 | ⬜ |
-| AG-92 | agent | README + runbook (GDPR data flow, cách thêm tool/golden case) | Liên tục | 🔄 (stub đã có) |
-
-## Lịch đề xuất (spec mục 14)
-
-```
-Tuần 1   : AG-01 ✅ → AG-02 → AG-03   ·   BE-AG-01 → BE-AG-02   (song song được)  + AG-90
-Tuần 2   : AG-10 → AG-11 → BE-AG-10 → BE-AG-04 → FE-AG-10
-Tuần 3   : AG-12 (eval) → 🏁 Pha 1  + AG-91
-Tuần 4   : AG-20 · AI-AG-20 · BE-AG-20
-Tuần 5   : AG-21 → AG-22
-Tuần 6   : AG-23 → BE-AG-21 + FE-AG-20 → 🏁 Pha 2
-Tuần 7-8 : BE-AG-30 → AG-30 → FE-AG-30 → 🏁 Pha 3
-Tuần 9   : AG-40 → BE-AG-40 + FE-AG-40 → 🏁 Pha 4
-```
+Xem **spec-phase-2.md**. Bao gồm: persistent flow (cases/uploads/inference_runs), annotations (bác sĩ sửa bbox), multi-agent 5 node (retrieval specialist + radiology interpreter + verifier + synthesizer), tools (find_similar_cases, search_guidelines, lookup_medical_ontology, compute_cooccurrence, verify_claim_grounding), Pinecone + hybrid RAG, chat session persistent + "Phân tích sâu", `inspect_image_region` (vision — sub-phase cuối). **⚠️ Chặn pháp lý lớn: MDR + DPIA + GDPR lawful basis trước khi go-live lâm sàng EU.**

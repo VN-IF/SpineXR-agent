@@ -2,95 +2,116 @@
 
 ## Repo này là gì
 
-LLM orchestration service (FastAPI, deploy Modal CPU) cho SpineXR — hệ thống Clinical Decision Support đọc X-quang cột sống. Cung cấp 4 mode: `copilot` (giải thích kết quả YOLO), `reasoning` (phân tích + similar cases + RAG guidelines), `clinical` (chat multi-turn về case), `workflow` (gợi ý triage, suggestion-only).
+LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Support đọc X-quang cột sống. **Đang làm GIAI ĐOẠN 1 (Trial)**: bản gọn cho **bác sĩ VN dùng thử**, deploy EU (Fly.io). Agent có 1 graph 3 node (`orchestrator → synthesizer → verifier`, dùng **LangGraph**) phục vụ 2 việc: **chat** giải thích kết quả YOLO và **viết báo cáo nháp**. Stateless, KHÔNG nhận ảnh, KHÔNG lưu gì.
 
-- **Spec đầy đủ**: [spec-agent.md](spec-agent.md) — source of truth, đọc mục tương ứng TRƯỚC mỗi ticket.
+> ⚠️ **Đang ở GĐ1.** Multi-agent đầy đủ (5 node), tools, Pinecone/similar cases, RAG guidelines, chat multi-turn có session, "Phân tích sâu" → **tất cả để GĐ2**, KHÔNG làm bây giờ.
+
+## Specs (thứ tự ưu tiên cho GĐ1)
+
+- **[spec-phase-1.md](spec-phase-1.md)** — ⭐ SOURCE OF TRUTH cho công việc HIỆN TẠI. Đọc mục tương ứng trước mỗi ticket. *(⚠️ user cần thêm bản sạch vào repo — bản dán ban đầu bị lỗi encoding.)*
+- **[spec-phase-2.md](spec-phase-2.md)** — định hướng GĐ2 (đọc để không vẽ kiến trúc chặn đường GĐ2, nhưng KHÔNG implement). *(⚠️ cần thêm bản sạch.)*
+- **[spec-agent.md](spec-agent.md)** — tài liệu agent chi tiết, viết TRƯỚC khi chia 2 giai đoạn. ⚠️ Nhiều phần (4 mode copilot/reasoning/clinical/workflow, tools, deploy Modal, Anthropic) là **GĐ2 hoặc đã lỗi thời** — KHÔNG theo cho GĐ1. Dùng như tham chiếu chi tiết kỹ thuật từng tool/guardrail ở GĐ2.
 - **Product spec**: `../SpineXR-frontend/spec.md` (mục 4.2 = schema result_json, mục 12 = 7 lesion classes).
 - **Tiến độ**: [TICKETS.md](TICKETS.md) — cập nhật khi ticket xong.
 
-## Trạng thái hiện tại (cập nhật 2026-06-13)
+## Trạng thái hiện tại (cập nhật 2026-06-18)
 
-- ✅ **AG-01** (scaffold) — app factory, config, /health, auth dep, Makefile, Docker, 7 tests.
-- ✅ **AG-02** (LLM client Mistral + Langfuse tracing) — `core/llm_client.py` + `core/tracing.py`, 18 tests pass. Branch `ag/AG-02-llm-client-tracing`.
-- ⏭️ Tiếp theo: **AG-03** (backend client + safety core), song song bên backend: **BE-AG-01**, **BE-AG-02**. **AG-90** (CI) nên làm trong tuần 1.
+- ✅ **AG-01** (scaffold FastAPI, /health, config, deps, Makefile, Docker) — tái dùng cho AG-P1-01.
+- ✅ **AG-02** (LLM client abstraction + Langfuse tracing) — `core/llm_client.py` (interface `LLMClient` + `MistralClient`) + `core/tracing.py`. Tái dùng; **cần thêm `GeminiClient` làm default** (xem QĐ #1).
+- 🔄 Đang realign repo theo spec GĐ1 (branch `p1/agent-realign-phase1`).
+- ⏭️ Tiếp: hoàn thiện **AG-P1-01** (Gemini provider + LangGraph dep + bỏ scaffold thừa) → **AG-P1-02** (safety) → **AG-P1-03** (graph + endpoints) → **AG-P1-04** (eval).
 
-## QUYẾT ĐỊNH QUAN TRỌNG (overrides / corrections so với spec)
+## QUYẾT ĐỊNH QUAN TRỌNG (GĐ1 — overrides)
 
-1. **LLM provider = Mistral, KHÔNG phải Anthropic** (user quyết định 2026-06-11):
-   - `MISTRAL_API_KEY` thay `ANTHROPIC_API_KEY`; SDK `mistralai` (v1.x) gọi trực tiếp — quy tắc KHÔNG LangChain vẫn giữ nguyên (spec mục 11).
-   - Model mặc định: `mistral-large-latest` (hỗ trợ function calling + streaming). Đổi model PHẢI chạy `make eval` trước (spec mục 8.1).
-   - `core/llm_client.py` (AG-02) giữ abstraction provider — để có thể thêm provider khác sau mà không sửa agents/.
-   - Rủi ro cần validate tại AG-12: chất lượng tiếng Việt của Mistral, độ ổn định tool-calling. Langfuse vẫn dùng bình thường (provider-agnostic).
-   - **Pin version (AG-02, verified bằng introspection)**: `mistralai>=1.12,<2.0` (KHÔNG dùng 2.x — 2.x đổi public API sang namespace lạ `from mistralai.client import Mistral`; 1.x giữ `from mistralai import Mistral` chuẩn, khớp mọi docs). `langfuse>=4.0,<5.0` (v4 observation-centric: `start_as_current_observation(as_type="generation")`, không còn `start_as_current_generation`).
-   - Mistral 1.x API thật: `Mistral(api_key=...)`, `client.chat.complete_async(...)` → `resp.choices[0].message.{content,tool_calls}` + `resp.usage.{prompt_tokens,completion_tokens}`; `client.chat.stream_async(...)` (phải `await`) → async-iter các `CompletionEvent`, mỗi event `.data.choices[0].delta`. `prompt_version` → field `version` của Langfuse generation; `case_id` luôn hash (sha256[:16]), KHÔNG raw.
-   - `core/tracing.py` no-op khi thiếu LANGFUSE keys → dev/CI chạy không cần account. `make test-llm` cần MISTRAL_API_KEY; nếu set thêm LANGFUSE_* thì test live phát trace thật để verify thủ công.
-   - GDPR: Mistral là công ty EU (data processing EU) — điểm cộng; ghi rõ data flow trong README (AG-92), kiểm tra option zero-retention theo plan.
-2. **Backend auth ĐÃ là JWT thật** — spec mục 1.3 nói "auth đang stub" là thông tin CŨ. Không ảnh hưởng agent (chỉ phụ thuộc dependency `get_current_user()`), nhưng đừng code theo giả định stub.
-3. **Authz convention của backend** (mọi ticket BE-AG-* phải theo, xem `../SpineXR-backend/CLAUDE.md`): 403 = chặn cấp endpoint (vd non-admin gọi /v1/admin/*); 404 = resource thuộc user khác (không leak ID tồn tại); cross-user access log WARNING.
-4. **Callback endpoint thực tế của backend** là `POST /v1/internal/inference/callback` (spec mục 1.2 ghi `/v1/internal/runs/:id/complete` — đã cũ). Token hiện có bên backend: `BACKEND_SERVICE_TOKEN` (backend→Modal), `BACKEND_CALLBACK_TOKEN` (Modal→backend); `AGENT_SERVICE_TOKEN` sẽ thêm ở BE-AG-02.
-5. **Port**: agent dev = **8001** (backend chiếm 8000, frontend 3000).
-6. **spec-agent.md trong repo là bản KHÔI PHỤC** (2026-06-11): file gốc bị mất khỏi đĩa, nội dung decode lại từ bản bị lỗi encoding. ⚠️ Riêng bảng ✅/❌ mục 7 (tool authorization matrix) là suy luận lại từ mô tả các mode — đối chiếu với bản gốc của user nếu còn.
+1. **LLM provider = Gemini Flash** (chốt GĐ1, spec-phase-1 mục 5.1; user xác nhận 2026-06-18). Đổi từ Mistral.
+   - `core/llm_client.py` giữ abstraction provider-agnostic. **Default = `GeminiClient`**; **giữ `MistralClient`** (AG-02) như provider thay thế — đổi provider chỉ là đổi config (spec mục 5.2).
+   - **Free tier chỉ cho dev/test với DATA GIẢ**; **trial thật với ảnh/kết quả bệnh nhân = PAID tier** (Gemini không train trên data của bạn, có hợp đồng dữ liệu — spec mục 5.3). ⚠️ Bắt buộc.
+   - Vì LLM **chỉ nhận JSON** (label+bbox+confidence), không nhận ảnh → rủi ro privacy giảm mạnh. Nhưng **chat input bác sĩ gõ có thể lọt PII** → phải redact trước khi gửi (spec mục 4.5).
+   - ⚠️ Mở: model cụ thể (gemini-2.5-flash vs 3 Flash) + có route phần quan trọng sang model mạnh hơn không → benchmark test set VN y khoa rồi chốt (spec mục 5.2). Đổi model PHẢI chạy `make eval` trước.
+   - SDK Gemini phải verify bằng introspection trước khi code (như đã làm với Mistral) — chọn `google-genai` (SDK hợp nhất mới) hay `google-generativeai` (cũ) cần check version thực tế.
+2. **Framework = LangGraph** (chốt GĐ1, spec-phase-1 mục 6.3; user xác nhận 2026-06-18). **Đảo rule "KHÔNG LangChain" của spec-agent.md cũ.**
+   - Thư mục `graph/` (state.py, orchestrator.py, synthesizer.py, verifier.py) thay cho `agents/`.
+   - Graph GĐ1: `orchestrator → synthesizer → verifier → (đạt? END : quay lại synthesizer, tối đa N vòng)`. KHÔNG node retrieval/radiology, KHÔNG tool ngoài.
+   - `core/llm_client` của mình **vẫn dùng trong node** — LangGraph KHÔNG ép dùng LLM wrapper của LangChain.
+   - Checkpointer/conditional-edge của LangGraph dọn sẵn đường cho GĐ2 (5 node + session persist).
+3. **Deploy = Fly.io (Paris `cdg`)**, KHÔNG Modal (spec-phase-1 mục 3.1). `make deploy` → flyctl. Container thường trực (không scale-to-zero như Modal).
+4. **GĐ1 stateless, KHÔNG lưu gì**: agent KHÔNG persist session/message; backend gửi **full history mỗi lượt**. KHÔNG tools, KHÔNG Pinecone/RAG, KHÔNG DB của agent. (spec mục 1.3 + 2.2).
+5. **Agent chỉ nhận `{result_json, history[], message}`** — KHÔNG bao giờ nhận ảnh (spec mục 3.2, 6.3). Ảnh chỉ đi browser→backend→YOLO rồi discard.
+6. **Backend GĐ1 = luồng ephemeral `/v1/trial/*`** (KHÔNG dùng bảng cases/uploads/inference_runs — để GĐ2). Backend gọi agent qua `/v1/chat/respond` (SSE) + `/v1/report/generate`. Service-token auth (backend→agent) **giữ** (`verify_service_token`).
+7. **Port dev = 8001** (backend 8000, frontend 3000) — giữ.
+8. **De-id & PII**: de-identification ảnh làm **phía client** (frontend, bắt buộc GĐ1). PII detector + redaction chat input làm ở **backend** (`core/deid_detector.py`, `core/redaction.py` — ticket BE-P1-01/02), KHÔNG ở agent. Agent vẫn enforce safety/guardrails ở output.
+
+## Guardrails (KHÔNG THƯƠNG LƯỢNG — spec-phase-1 mục 6.3 + 8)
+
+- Mọi output kết thúc bằng **disclaimer** — enforce 2 lớp: (1) system prompt yêu cầu, (2) `core/safety.py` tự append nếu thiếu + log.
+- KHÔNG chẩn đoán xác định, KHÔNG khuyến nghị điều trị/thuốc/liều, KHÔNG phủ định kết quả bác sĩ.
+- **Verifier node**: kiểm mọi claim có khớp `result_json` không; chặn khẳng định chẩn đoán cuối; đảm bảo disclaimer. Có thể dùng LLM-as-judge structured output.
+- Câu hỏi ngoài phạm vi kết quả hiện tại → từ chối lịch sự, lái về kết quả.
+- Audit (ở backend) KHÔNG chứa PII — chỉ ghi sự kiện.
+- Mọi thay đổi guardrails cần user xác nhận rõ ràng trước.
 
 ## Lệnh
 
 ```
-make setup      # venv + cài deps
+make setup      # venv + cài deps (WSL: python3)
 make dev        # uvicorn hot-reload trên :8001
 make lint       # ruff check + format check (CI gate)
 make format     # auto-fix
 make test       # pytest (test @pytest.mark.llm bị skip)
-make test-llm   # chạy LLM test thật (cần MISTRAL_API_KEY; set RUN_LLM_TESTS=1)
-make eval       # eval suite — có từ AG-12
-make deploy     # Modal — có từ AG-91
+make test-llm   # LLM test thật (cần GEMINI_API_KEY; set RUN_LLM_TESTS=1)
+make eval       # eval suite — có từ AG-P1-04
+make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
 ```
 
-- **Môi trường dev = WSL Ubuntu** (Python 3.12.3). Repo nằm trên ổ Windows, truy cập qua `/mnt/d/.../SpineXR-agent`; `.venv` là venv **Linux** (`.venv/bin`, KHÔNG phải `.venv/Scripts`). Chạy `make` trong WSL.
-- Makefile auto-detect OS: Linux/WSL bootstrap bằng `python3` (Ubuntu không có alias `python`), Windows bằng `python`; `VENV_BIN` chọn `bin` vs `Scripts` tương ứng. Nếu lỡ tạo venv Windows trên path này → xoá (`.venv`) rồi `make setup` lại trong WSL.
+- **Môi trường dev = WSL Ubuntu** (Python 3.12.3). Repo trên ổ Windows, truy cập qua `/mnt/d/.../SpineXR-agent`; `.venv` là venv **Linux** (`.venv/bin`). Chạy lệnh: `wsl -d Ubuntu -- bash -lc "cd <path> && make ..."`.
+- Makefile auto-detect OS (Linux bootstrap `python3`, Windows `python`). `.gitattributes` ép LF toàn repo.
 - Python 3.12 OK (`requires-python >=3.11`); Docker image pin 3.11.
 
-## Quy trình ticket
+## Quy trình ticket (GĐ1)
 
-- 1 ticket = 1 branch `ag/AG-XXX-mo-ta-ngan` = 1 PR. Làm tuần tự theo TICKETS.md, KHÔNG nhảy pha; ticket chỉ bắt đầu khi deps đã merge.
-- Trước khi code: đọc lại mục spec tương ứng. PR phải pass `make lint` + `make test` (+ `make eval` nếu chạm prompt/agent logic).
-- Mâu thuẫn spec ↔ code thực tế backend → **HỎI USER, không tự quyết**.
-- Sau mỗi 🏁 milestone: dừng, demo, chờ user xác nhận mới sang pha sau.
+- 1 ticket = 1 branch `p1/agent-<id>-mo-ta` = 1 PR. Làm tuần tự theo TICKETS.md; ticket chỉ bắt đầu khi deps đã merge.
+- Trước khi code: đọc lại mục spec-phase-1 tương ứng. PR phải pass `make lint` + `make test` (+ `make eval` nếu chạm prompt/graph logic).
+- Mâu thuẫn spec ↔ code thực tế backend, hoặc gặp **⚠️ Mở** trong spec → **HỎI USER, không tự quyết**.
 - Cập nhật TICKETS.md khi ticket xong; cập nhật CLAUDE.md khi có quyết định/phát hiện mới.
 
 ## Conventions (khớp backend)
 
-- ruff: line-length **120**, select `E,F,I,UP`, target py311 (copy nguyên từ backend pyproject).
+- ruff: line-length **120**, select `E,F,I,UP`, target py311.
 - Comments/docstrings/code tiếng **Anh**; output LLM tiếng **Việt**.
-- pytest `asyncio_mode=auto`; mock `llm_client` + `backend_client` trong conftest — KHÔNG gọi LLM thật trong unit tests.
+- pytest `asyncio_mode=auto`; mock `llm_client` trong conftest — KHÔNG gọi LLM thật trong unit tests. Live test đánh dấu `@pytest.mark.llm`, chạy bằng `make test-llm`.
 - httpx async + tenacity (3 retry, exponential backoff) cho backend/ai calls; **KHÔNG retry LLM streaming**.
 - JSON structured logging + propagate `X-Request-ID` (middleware đã có trong `app/main.py`).
-- Prompt files có header `<!-- prompt_version: X.Y -->` — bump khi sửa, tag vào Langfuse trace.
+- Prompt files có header `<!-- prompt_version: X.Y -->` — bump khi sửa, tag vào Langfuse trace (field `version`).
 - Mọi endpoint agent (trừ `/health`) phải `Depends(verify_service_token)` — [app/api/deps.py](app/api/deps.py).
 
-## Ranh giới dữ liệu & guardrails (KHÔNG THƯƠNG LƯỢNG — spec mục 2.2 + 9)
+## Contract dữ liệu giữa các repo (spec-phase-1 mục 6.4)
 
-- KHÔNG chẩn đoán xác định, KHÔNG khuyến nghị điều trị/thuốc/liều, KHÔNG phủ định kết quả bác sĩ.
-- Mọi output kết thúc bằng disclaimer — enforce 2 lớp: system prompt + `core/safety.py` tự append nếu thiếu.
-- KHÔNG tự thay đổi trạng thái case/run; workflow mode chỉ output suggestions, con người quyết.
-- KHÔNG đọc thẳng PostgreSQL/S3 — mọi data qua backend internal API (`/v1/internal/agent/*`, case-scope verify ở backend).
-- KHÔNG lưu conversation history trong agent — backend gửi full history mỗi lần (agent stateless).
-- PII redaction làm ở **BACKEND** (`core/redaction.py`, ticket BE-AG-04), không phải ở agent; `patient_code` → `[MÃ CA]`.
-- Tool whitelist per mode enforce trong `tools/registry.py` (bằng code, không chỉ prompt). Limits: 10s/tool, 8 calls/turn, 15 iterations/turn, request tổng 120s.
-- Mọi thay đổi guardrails cần user xác nhận rõ ràng trước.
+`result_json` (AI → backend → agent), tối thiểu:
+```json
+{
+  "model_version": "yolov11s-p2-v1.0",
+  "detections": [
+    {"label": "disc_space_narrowing", "label_vn": "hẹp khoang gian đốt",
+     "confidence": 0.87, "bbox": [x1,y1,x2,y2], "vertebra": "L4-L5"}
+  ]
+}
+```
+- 7 lesion classes: Osteophytes, Disc space narrowing, Foraminal stenosis, Other lesions, Spondylolysthesis, Surgical implant, Vertebral collapse.
+- SSE event GĐ1 gọn: `token` / `done` / `error` (spec-phase-1 mục 6.4). (GĐ2 mới thêm `tool_call_started/finished`.)
+- ⚠️ Backend thực tế dùng `model_version=yolo11s-p2-2026-05-18`; spec ví dụ ghi `yolov11s-p2-v1.0` — đồng bộ với backend khi nối thật.
 
 ## 3 repo còn lại (cùng thư mục cha)
 
-- **`../SpineXR-backend`** — FastAPI + PG16. Layered nghiêm ngặt: `api/v1/` → `services/` → `core/` + `models/`. SoftDeleteMixin (query phải filter `deleted_at IS NULL`), audit silent-fail qua `core/audit.py`. Đọc `../SpineXR-backend/CLAUDE.md` trước khi làm ticket BE-AG-*.
-- **`../SpineXR-ai`** — Modal GPU, YOLO11s-P2 (`MODEL_VERSION=yolo11s-p2-2026-05-18`), Pinecone index ảnh `spinexr-cases-{staging,prod}`. Endpoint `/retrieve/similar` sẽ thêm ở AI-AG-20. RAG guidelines của agent dùng index **RIÊNG** `spinexr-guidelines` — không đụng index ảnh.
-- **`../SpineXR-frontend`** — Next.js App Router. Mọi API call qua `src/lib/api/*` (không fetch trực tiếp trong component); toast + error handling toàn cục đã có sẵn. `spec.md` (product spec) nằm ở repo này.
+- **`../SpineXR-backend`** — FastAPI + PG16. GĐ1 dùng luồng ephemeral `/v1/trial/*` (KHÔNG persist). Đọc `../SpineXR-backend/CLAUDE.md` trước khi làm ticket BE-P1-*. Auth backend ĐÃ là JWT thật (spec-agent cũ ghi "stub" là lỗi thời).
+- **`../SpineXR-ai`** — Modal GPU, YOLO11s-P2 (`MODEL_VERSION=yolo11s-p2-2026-05-18`). GĐ1 chỉ dùng `/predict` (JSON), KHÔNG Pinecone/`/retrieve/similar` (để GĐ2).
+- **`../SpineXR-frontend`** — Next.js App Router. GĐ1: de-id module client (flag `NEXT_PUBLIC_DEIDENTIFY=on`), chặn DICOM, chat in-memory. Mọi API call qua `src/lib/api/*`. `spec.md` nằm ở repo này.
 
 ## Gotchas
 
-- `inference_runs.result_json`: `model_version` + `detections[]` gồm `label`, `label_vn`, `confidence`, `bbox`, `vertebra` (spec.md mục 4.2). 7 lesion classes: Osteophytes, Disc space narrowing, Foraminal stenosis, Other lesions, Spondylolysthesis, Surgical implant, Vertebral collapse.
-- `cases.notes` có thể chứa PII — không bao giờ đưa raw sang LLM.
-- Copilot stateless vẫn phải tạo `agent_session` + 2 messages trong DB (spec mục 6 ghi chú) — mọi output LLM phải có vết.
-- SSE event chuẩn: `token` / `tool_call_started` / `tool_call_finished` / `done` / `error` (spec mục 5.1) — backend proxy nguyên vẹn về frontend.
-- AG-22: corpus guidelines do USER cung cấp — hỏi trước khi crawl bất kỳ nguồn nào (license).
-- Tool errors trả message có cấu trúc cho LLM — không raise nguyên stack trace vào prompt (AG-21 AC).
+- `cases.notes` / chat input có thể chứa PII — redact ở backend trước khi sang LLM (GĐ1: `core/redaction.py`, ticket BE-P1-02).
+- GĐ1 KHÔNG lưu gì: đừng vô tình persist (spec mục 1.3, 8.2). Agent stateless tuyệt đối.
+- Verifier là lý do giữ kiến trúc nhiều node ngay từ GĐ1 — tách *sinh nội dung* khỏi *kiểm chứng* (chốt an toàn y tế).
+- Khi đụng **⚠️ Mở** trong spec (model Gemini, xử lý chữ in chìm, auth trial, export báo cáo...) → hỏi user, đừng tự quyết.
 
 ## Maintaining this guide
 
