@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     # ── LLM (project decision 2026-06-11: Mistral, not Anthropic — see CLAUDE.md) ──
     llm_provider: str = "mistral"
     mistral_api_key: str = ""
-    llm_model: str = "mistral-large-latest"
+    llm_model: str = "mistral-medium-latest"  # GĐ1 default: ≈ Gemini Flash price, run `make eval` before changing
 
     # ── Internal services ──
     backend_internal_url: str = "http://localhost:8000/v1/internal/agent"

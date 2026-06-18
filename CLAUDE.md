@@ -17,18 +17,19 @@ LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Suppo
 ## Trạng thái hiện tại (cập nhật 2026-06-18)
 
 - ✅ **AG-01** (scaffold FastAPI, /health, config, deps, Makefile, Docker) — tái dùng cho AG-P1-01.
-- ✅ **AG-02** (LLM client abstraction + Langfuse tracing) — `core/llm_client.py` (interface `LLMClient` + `MistralClient`) + `core/tracing.py`. Tái dùng; **cần thêm `GeminiClient` làm default** (xem QĐ #1).
+- ✅ **AG-02** (LLM client abstraction + Langfuse tracing) — `core/llm_client.py` (interface `LLMClient` + `MistralClient`) + `core/tracing.py`, verify live. Provider Mistral giữ nguyên; chỉ hạ default model large→medium-latest (xem QĐ #1).
 - 🔄 Đang realign repo theo spec GĐ1 (branch `p1/agent-realign-phase1`).
-- ⏭️ Tiếp: hoàn thiện **AG-P1-01** (Gemini provider + LangGraph dep + bỏ scaffold thừa) → **AG-P1-02** (safety) → **AG-P1-03** (graph + endpoints) → **AG-P1-04** (eval).
+- ⏭️ Tiếp: hoàn thiện **AG-P1-01** (đổi default model large→medium-latest + thêm LangGraph dep + bỏ scaffold thừa; provider Mistral đã sẵn từ AG-02) → **AG-P1-02** (safety) → **AG-P1-03** (graph + endpoints) → **AG-P1-04** (eval).
 
 ## QUYẾT ĐỊNH QUAN TRỌNG (GĐ1 — overrides)
 
-1. **LLM provider = Gemini Flash** (chốt GĐ1, spec-phase-1 mục 5.1; user xác nhận 2026-06-18). Đổi từ Mistral.
-   - `core/llm_client.py` giữ abstraction provider-agnostic. **Default = `GeminiClient`**; **giữ `MistralClient`** (AG-02) như provider thay thế — đổi provider chỉ là đổi config (spec mục 5.2).
-   - **Free tier chỉ cho dev/test với DATA GIẢ**; **trial thật với ảnh/kết quả bệnh nhân = PAID tier** (Gemini không train trên data của bạn, có hợp đồng dữ liệu — spec mục 5.3). ⚠️ Bắt buộc.
+1. **LLM provider = Mistral** (GIỮ sau khi đối chiếu giá 2026-06-18). Spec-phase-1 mục 5.1 ghi Gemini Flash, nhưng user quyết định giữ Mistral vì: (a) `mistral-medium-latest` ≈ ngang giá Gemini Flash ($0.40/$2.00 vs $0.30/$2.50 per 1M); (b) AG-02 đã build + verify live trên Mistral; (c) **Mistral là công ty EU → điểm cộng GDPR/data-residency** (dự án deploy EU, GĐ2 phục vụ bệnh nhân EU).
+   - **Default model = `mistral-medium-latest`** (đổi từ `mistral-large-latest` — large $2/$6 đắt như Gemini Pro). SDK `mistralai>=1.12,<2.0` (xem QĐ pin version bên dưới).
+   - `core/llm_client.py` giữ abstraction provider-agnostic; `MistralClient` (AG-02) là default. Có thể thêm `GeminiClient` sau nếu eval cho thấy tiếng Việt của Mistral yếu — đổi provider chỉ là đổi config (spec mục 5.2).
+   - **Free tier chỉ cho dev/test với DATA GIẢ**; **trial thật với kết quả bệnh nhân = PAID tier** (không train trên data, có hợp đồng dữ liệu — spec mục 5.3). ⚠️ Bắt buộc, áp dụng cho mọi provider.
    - Vì LLM **chỉ nhận JSON** (label+bbox+confidence), không nhận ảnh → rủi ro privacy giảm mạnh. Nhưng **chat input bác sĩ gõ có thể lọt PII** → phải redact trước khi gửi (spec mục 4.5).
-   - ⚠️ Mở: model cụ thể (gemini-2.5-flash vs 3 Flash) + có route phần quan trọng sang model mạnh hơn không → benchmark test set VN y khoa rồi chốt (spec mục 5.2). Đổi model PHẢI chạy `make eval` trước.
-   - SDK Gemini phải verify bằng introspection trước khi code (như đã làm với Mistral) — chọn `google-genai` (SDK hợp nhất mới) hay `google-generativeai` (cũ) cần check version thực tế.
+   - ⚠️ Mở: chất lượng tiếng Việt y khoa của mistral-medium + có route phần quan trọng sang model mạnh hơn không → benchmark ở eval (AG-P1-04). Đổi model PHẢI chạy `make eval` trước (spec mục 8.1).
+   - **Pin version (AG-02, verified bằng introspection)**: `mistralai>=1.12,<2.0` (KHÔNG 2.x — 2.x đổi public API sang namespace lạ `from mistralai.client import Mistral`; 1.x giữ `from mistralai import Mistral` chuẩn). `langfuse>=4.0,<5.0`. Mistral 1.x API: `client.chat.complete_async(...)` / `stream_async(...)` (phải `await`, async-iter `CompletionEvent`).
 2. **Framework = LangGraph** (chốt GĐ1, spec-phase-1 mục 6.3; user xác nhận 2026-06-18). **Đảo rule "KHÔNG LangChain" của spec-agent.md cũ.**
    - Thư mục `graph/` (state.py, orchestrator.py, synthesizer.py, verifier.py) thay cho `agents/`.
    - Graph GĐ1: `orchestrator → synthesizer → verifier → (đạt? END : quay lại synthesizer, tối đa N vòng)`. KHÔNG node retrieval/radiology, KHÔNG tool ngoài.
@@ -58,7 +59,7 @@ make dev        # uvicorn hot-reload trên :8001
 make lint       # ruff check + format check (CI gate)
 make format     # auto-fix
 make test       # pytest (test @pytest.mark.llm bị skip)
-make test-llm   # LLM test thật (cần GEMINI_API_KEY; set RUN_LLM_TESTS=1)
+make test-llm   # LLM test thật (cần MISTRAL_API_KEY; set RUN_LLM_TESTS=1)
 make eval       # eval suite — có từ AG-P1-04
 make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
 ```
@@ -111,7 +112,7 @@ make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
 - `cases.notes` / chat input có thể chứa PII — redact ở backend trước khi sang LLM (GĐ1: `core/redaction.py`, ticket BE-P1-02).
 - GĐ1 KHÔNG lưu gì: đừng vô tình persist (spec mục 1.3, 8.2). Agent stateless tuyệt đối.
 - Verifier là lý do giữ kiến trúc nhiều node ngay từ GĐ1 — tách *sinh nội dung* khỏi *kiểm chứng* (chốt an toàn y tế).
-- Khi đụng **⚠️ Mở** trong spec (model Gemini, xử lý chữ in chìm, auth trial, export báo cáo...) → hỏi user, đừng tự quyết.
+- Khi đụng **⚠️ Mở** trong spec (tier model Mistral, xử lý chữ in chìm, auth trial, export báo cáo...) → hỏi user, đừng tự quyết.
 
 ## Maintaining this guide
 

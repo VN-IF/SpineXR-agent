@@ -4,7 +4,7 @@
 > Dự án đã chia 2 giai đoạn — đọc **spec-phase-1.md** (GĐ1, đang làm) và **spec-phase-2.md** (GĐ2).
 > File này viết TRƯỚC khi chia giai đoạn; nhiều phần đã lỗi thời cho GĐ1:
 > - 4 mode (copilot/reasoning/clinical/workflow) → GĐ1 chỉ có 1 graph 3 node (orchestrator→synthesizer→verifier).
-> - Provider: ghi Anthropic/Mistral → **GĐ1 dùng Gemini Flash** (spec-phase-1 mục 5.1).
+> - Provider: file này ghi Anthropic → **GĐ1 dùng Mistral** (`mistral-medium-latest`; spec-phase-1 mục 5.1 đề xuất Gemini Flash nhưng user giữ Mistral — xem CLAUDE.md QĐ #1).
 > - "KHÔNG LangChain" → **GĐ1 dùng LangGraph** (spec-phase-1 mục 6.3).
 > - Deploy Modal → **GĐ1 deploy Fly.io**.
 > - Tools/Pinecone/RAG/session → tất cả là **GĐ2**.

@@ -31,15 +31,16 @@ The frontend never calls this service directly. The backend dispatches requests
 (auth: `AGENT_SERVICE_TOKEN`) and proxies the SSE stream back.
 
 - Operative spec: **spec-phase-1.md** · Progress: [TICKETS.md](TICKETS.md) · Working notes: [CLAUDE.md](CLAUDE.md)
-- LLM provider: **Gemini Flash** (default) via the provider abstraction in
-  [core/llm_client.py](app/core/llm_client.py); Mistral kept as an alternate. Framework: **LangGraph**.
+- LLM provider: **Mistral** (`mistral-medium-latest` by default) via the provider
+  abstraction in [core/llm_client.py](app/core/llm_client.py) — kept after a pricing
+  check (medium ≈ Gemini Flash price + Mistral is an EU company). Framework: **LangGraph**.
 
 ## Setup
 
 ```bash
 git clone <repo-url> && cd SpineXR-agent
 make setup                 # venv + dependencies (WSL: uses python3)
-cp .env.example .env       # fill in GEMINI_API_KEY etc.
+cp .env.example .env       # fill in MISTRAL_API_KEY etc.
 make dev                   # http://localhost:8001 (backend owns :8000)
 curl http://localhost:8001/health   # → {"status":"ok","env":"development"}
 ```
@@ -52,7 +53,7 @@ Dev environment is **WSL Ubuntu** (Linux venv at `.venv/bin`); run `make` from W
 make lint       # ruff check + format check (CI gate)
 make format     # auto-fix
 make test       # pytest — LLM-marked tests skipped
-make test-llm   # real-LLM integration tests (needs GEMINI_API_KEY)
+make test-llm   # real-LLM integration tests (needs MISTRAL_API_KEY)
 make eval       # eval suite (arrives with ticket AG-P1-04)
 make deploy     # Fly.io deploy (arrives with ticket P1-DEPLOY)
 ```

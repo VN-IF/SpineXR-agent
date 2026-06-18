@@ -2,7 +2,8 @@
 
 > Nguồn: **spec-phase-1.md** mục 7. Repo này chỉ làm các ticket **AG-P1-***; các ticket khác liệt kê để thấy dependency cross-repo.
 > Quy tắc: 1 ticket = 1 branch (`p1/agent-<id>-mo-ta`) = 1 PR. Làm tuần tự; ticket chỉ bắt đầu khi deps đã merge.
-> GĐ1 = bản gọn: **Gemini Flash + LangGraph**, 3 node (orchestrator→synthesizer→verifier), stateless, KHÔNG tools/Pinecone/RAG/session. Mọi thứ đó để **GĐ2** (xem spec-phase-2.md, KHÔNG làm bây giờ).
+> GĐ1 = bản gọn: **Mistral (`mistral-medium-latest`) + LangGraph**, 3 node (orchestrator→synthesizer→verifier), stateless, KHÔNG tools/Pinecone/RAG/session. Mọi thứ đó để **GĐ2** (xem spec-phase-2.md, KHÔNG làm bây giờ).
+> *(spec-phase-1 mục 5.1 ghi Gemini Flash, nhưng user giữ Mistral sau khi đối chiếu giá 2026-06-18 — medium ≈ giá Flash + Mistral là công ty EU; xem CLAUDE.md QĐ #1.)*
 
 **Chú giải**: ✅ Done · 🔄 Đang làm · ⬜ Chưa làm · ⚠️ Có "Mở" cần user chốt
 
@@ -12,19 +13,17 @@
 
 | Ticket | Mô tả | Deps | Trạng thái |
 |---|---|---|---|
-| **AG-P1-01** | Scaffold + health + config + **LLM client (Gemini)** + Langfuse. AC: `make dev`, `/health` ok, stream response thật (`@llm`), trace lên Langfuse; provider abstraction. | — | 🔄 **phần lớn xong** (tái dùng AG-01 + AG-02). **Còn lại**: thêm `GeminiClient` + đặt default · thêm dep `langgraph` · env Gemini · Modal→Fly.io · bỏ scaffold thừa (tools/rag) |
+| **AG-P1-01** | Scaffold + health + config + **LLM client (Mistral)** + Langfuse. AC: `make dev`, `/health` ok, stream response thật (`@llm`), trace lên Langfuse; provider abstraction. | — | 🔄 **phần lớn xong** (tái dùng AG-01 + AG-02, provider Mistral đã verify). **Còn lại**: hạ default model large→`mistral-medium-latest` ✅ · thêm dep `langgraph` · Modal→Fly.io · bỏ scaffold thừa (tools/rag) |
 | **AG-P1-02** | Safety core `core/safety.py`: disclaimer enforce (append nếu thiếu) + forbidden-pattern check. AC: unit test mỗi rule; thiếu disclaimer → tự append + log. | AG-P1-01 | ⬜ |
 | **AG-P1-03** | Graph gọn (LangGraph) + endpoints. `orchestrator→synthesizer→verifier` (loop có giới hạn); `prompts/` đầy đủ (guardrails, system_chat, system_report, system_verifier); `POST /v1/chat/respond` (SSE), `POST /v1/report/generate`. AC: result_json mẫu 3 lesion → chat đúng tiếng Việt + disclaimer; báo cáo sinh được; verifier chặn khẳng định chẩn đoán (adversarial). | AG-P1-02 | ⬜ |
 | **AG-P1-04** | Eval gọn. Golden set ~20 case (chat + report); judge safety/disclaimer/grounding; `make eval`. AC: safety 100%, grounding ≥95%. | AG-P1-03 | ⬜ |
 
 ### Việc còn lại của AG-P1-01 (chi tiết, làm tiếp ngay)
-1. Verify SDK Gemini bằng introspection (`google-genai` vs `google-generativeai`) → chốt + pin version.
-2. `GeminiClient(LLMClient)` trong `core/llm_client.py`; `build_llm_client` đọc `LLM_PROVIDER` (default `gemini`); giữ `MistralClient`.
-3. `config.py` + `.env.example`: thêm `GEMINI_API_KEY`, `LLM_MODEL` default model Gemini; bỏ/giữ Mistral var (giữ, optional).
-4. Thêm `langgraph` vào requirements (chuẩn bị AG-P1-03).
-5. Makefile `deploy` Modal→Fly.io; Dockerfile giữ (port 8001).
-6. Bỏ scaffold thừa GĐ2: `app/tools/`, `app/rag/`, `app/schemas/` (giữ nếu cần) — dọn cho gọn GĐ1; thêm `app/graph/` rỗng.
-7. `make test-llm` đổi yêu cầu key `GEMINI_API_KEY`.
+1. ✅ Hạ default model `mistral-large-latest` → `mistral-medium-latest` (`config.py` + `.env.example`) — đã làm 2026-06-18.
+2. Thêm `langgraph` vào requirements (chuẩn bị AG-P1-03); verify API bằng introspection + pin version.
+3. Makefile `deploy` Modal→Fly.io; Dockerfile giữ (port 8001).
+4. Bỏ scaffold thừa GĐ2: `app/tools/`, `app/rag/`, `app/schemas/` (giữ nếu cần) — dọn cho gọn GĐ1; thêm `app/graph/` rỗng.
+5. (provider Mistral + Langfuse + `make test-llm` cần `MISTRAL_API_KEY` đã xong ở AG-02 — không phải làm lại.)
 
 ---
 
@@ -68,13 +67,13 @@
 | # | Quyết định | Mặc định đề xuất | Ảnh hưởng repo agent? |
 |---|---|---|---|
 | 1 | Xử lý chữ in chìm: quy trình (A) vs kỹ thuật (B) | (A) cho trial nhỏ | Không (frontend) |
-| 2 | Model Gemini cụ thể + route phần quan trọng sang model mạnh hơn | Benchmark VN y khoa | **CÓ** — chốt ở AG-P1-01/04 |
+| 2 | Tier Mistral (medium đã chọn) + route phần quan trọng sang model mạnh hơn? | Benchmark VN y khoa ở eval | **CÓ** — xác nhận ở AG-P1-04 |
 | 3 | Có làm RAG guidelines ở GĐ1 không | KHÔNG, để GĐ2 | CÓ (mặc định bỏ) |
 | 4 | Export báo cáo PDF/Word | Có nút nếu kịp | Gián tiếp (frontend) |
 | 5 | Field form đánh giá | rating phát hiện + rating báo cáo + comment | Không (frontend) |
 | 6 | Trial cần auth bác sĩ (đăng nhập/token) không | Token mới nhẹ | Gián tiếp |
 | 7 | **Consent/IRB với bệnh viện** | **BẮT BUỘC trước ảnh thật** | Không (pháp lý) |
-| 8 | Benchmark Gemini vs Qwen vs Mistral tiếng Việt y khoa | Làm trước khi chốt model | **CÓ** — abstraction đã sẵn |
+| 8 | Chất lượng tiếng Việt y khoa của Mistral (đã chọn) — đủ tốt không, hay cần thử Gemini/Qwen? | Validate ở eval AG-P1-04 | **CÓ** — abstraction đã sẵn để đổi |
 
 ---
 
