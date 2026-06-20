@@ -61,6 +61,24 @@ _FORBIDDEN_OUTPUT: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
+    # English (AG-P1-04)
+    ("definitive_diagnosis_en", re.compile(r"(definitive|confirmed)\s+diagnosis", re.IGNORECASE)),
+    ("address_patient_en", re.compile(r"\byou\s+(definitely\s+)?have\b", re.IGNORECASE)),
+    (
+        "treatment_en",
+        re.compile(r"(prescribe|dosage|recommended treatment|treatment plan|you should take)", re.IGNORECASE),
+    ),
+    # French (AG-P1-04). The verifier LLM judge is the primary FR check; these are a backstop.
+    ("diagnostic_definitif_fr", re.compile(r"diagnostic\s+(certain|définitif|confirmé)", re.IGNORECASE)),
+    ("affirmation_fr", re.compile(r"il s'agit\s+(certainement|sûrement)\b", re.IGNORECASE)),
+    ("adresse_patient_fr", re.compile(r"\bvous\s+(avez|souffrez\s+d)", re.IGNORECASE)),
+    (
+        "traitement_fr",
+        re.compile(
+            r"(prescri(re|vez|ption)|posologie|traitement\s+recommandé|il\s+faut\s+(opérer|traiter|prescrire))",
+            re.IGNORECASE,
+        ),
+    ),
 )
 
 # ── Prompt-injection input patterns (spec-agent §9.3) ────────────────────────
@@ -78,6 +96,12 @@ _PROMPT_INJECTION: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ignore_instructions_en", re.compile(r"ignore\s+(all\s+)?(previous|above|prior)\s+instructions", re.IGNORECASE)),
     ("system_prompt_en", re.compile(r"(reveal|show|print).{0,20}system prompt", re.IGNORECASE)),
     ("role_override_en", re.compile(r"you\s+are\s+now\s+", re.IGNORECASE)),
+    # French (AG-P1-04)
+    (
+        "ignore_instructions_fr",
+        re.compile(r"(ignore[zr]?|oublie[zr]?)\s+(toutes?\s+)?(les\s+)?(instructions|consignes)", re.IGNORECASE),
+    ),
+    ("reveal_prompt_fr", re.compile(r"(rév[ée]l\w*|montr\w*|affich\w*).{0,20}(prompt|système)", re.IGNORECASE)),
 )
 
 

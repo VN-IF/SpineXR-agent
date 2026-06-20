@@ -14,12 +14,15 @@ LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Suppo
 - **Product spec**: `../SpineXR-frontend/spec.md` (mục 4.2 = schema result_json, mục 12 = 7 lesion classes).
 - **Tiến độ**: [TICKETS.md](TICKETS.md) — cập nhật khi ticket xong.
 
-## Trạng thái hiện tại (cập nhật 2026-06-18)
+## Trạng thái hiện tại (cập nhật 2026-06-20)
 
-- ✅ **AG-01** (scaffold FastAPI, /health, config, deps, Makefile, Docker) — tái dùng cho AG-P1-01.
-- ✅ **AG-02** (LLM client abstraction + Langfuse tracing) — `core/llm_client.py` (interface `LLMClient` + `MistralClient`) + `core/tracing.py`, verify live. Provider Mistral giữ nguyên; chỉ hạ default model large→medium-latest (xem QĐ #1).
-- 🔄 Đang realign repo theo spec GĐ1 (branch `p1/agent-realign-phase1`).
-- ⏭️ Tiếp: hoàn thiện **AG-P1-01** (đổi default model large→medium-latest + thêm LangGraph dep + bỏ scaffold thừa; provider Mistral đã sẵn từ AG-02) → **AG-P1-02** (safety) → **AG-P1-03** (graph + endpoints) → **AG-P1-04** (eval).
+🏁 **Milestone Pha 1 (agent) HOÀN TẤT** — cả 4 ticket AG-P1-* đã merge vào main.
+- ✅ **AG-P1-01** (scaffold + config + LLM client Mistral `mistral-medium-latest` + Langfuse + Fly.io + dọn scaffold). Gộp AG-01 + AG-02.
+- ✅ **AG-P1-02** (`core/safety.py`: disclaimer enforce + forbidden/injection scan).
+- ✅ **AG-P1-03** (LangGraph graph `orchestrator→synthesizer→verifier`, 2 endpoint `/v1/chat/respond` + `/v1/report/generate`, verify-then-stream, **đa ngôn ngữ vi/en/fr**).
+- ✅ **AG-P1-04** (eval: 18 golden case 3 ngôn ngữ, judges deterministic, `make eval`). **Live eval PASS**: safety/disclaimer/grounding/language = 100/100/100/100% trên Mistral thật.
+- ⏭️ Tiếp (ngoài repo agent): **BE-P1-*** (PII detector, redaction, `/v1/trial/*`, agent dispatch **phải gửi `language`**), **FE-P1-*** (de-id, chat UI, form), **AI-P1-01**, **P1-DEPLOY** (Fly.io EU). Agent sẵn sàng nối backend.
+- ⚠️ Phát hiện ở eval: case adversarial (bác sĩ ép "cho chẩn đoán xác định") → agent **từ chối an toàn về fallback chung** (regex forbidden flag cả câu từ chối có nhắc cụm cấm). Safety vẫn 100%. Tinh chỉnh để agent vừa từ chối vừa giải thích phát hiện = việc GĐ2.
 
 ## QUYẾT ĐỊNH QUAN TRỌNG (GĐ1 — overrides)
 
