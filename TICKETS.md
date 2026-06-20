@@ -13,17 +13,17 @@
 
 | Ticket | Mô tả | Deps | Trạng thái |
 |---|---|---|---|
-| **AG-P1-01** | Scaffold + health + config + **LLM client (Mistral)** + Langfuse. AC: `make dev`, `/health` ok, stream response thật (`@llm`), trace lên Langfuse; provider abstraction. | — | 🔄 **phần lớn xong** (tái dùng AG-01 + AG-02, provider Mistral đã verify). **Còn lại**: hạ default model large→`mistral-medium-latest` ✅ · thêm dep `langgraph` · Modal→Fly.io · bỏ scaffold thừa (tools/rag) |
+| **AG-P1-01** | Scaffold + health + config + **LLM client (Mistral)** + Langfuse. AC: `make dev`, `/health` ok, stream response thật (`@llm`), trace lên Langfuse; provider abstraction. | — | ✅ 2026-06-18 (gộp AG-01 + AG-02 + realign GĐ1: default `mistral-medium-latest`, deploy→Fly.io, dọn scaffold, thêm `app/graph/`). `langgraph` để AG-P1-03. |
 | **AG-P1-02** | Safety core `core/safety.py`: disclaimer enforce (append nếu thiếu) + forbidden-pattern check. AC: unit test mỗi rule; thiếu disclaimer → tự append + log. | AG-P1-01 | ⬜ |
 | **AG-P1-03** | Graph gọn (LangGraph) + endpoints. `orchestrator→synthesizer→verifier` (loop có giới hạn); `prompts/` đầy đủ (guardrails, system_chat, system_report, system_verifier); `POST /v1/chat/respond` (SSE), `POST /v1/report/generate`. AC: result_json mẫu 3 lesion → chat đúng tiếng Việt + disclaimer; báo cáo sinh được; verifier chặn khẳng định chẩn đoán (adversarial). | AG-P1-02 | ⬜ |
 | **AG-P1-04** | Eval gọn. Golden set ~20 case (chat + report); judge safety/disclaimer/grounding; `make eval`. AC: safety 100%, grounding ≥95%. | AG-P1-03 | ⬜ |
 
-### Việc còn lại của AG-P1-01 (chi tiết, làm tiếp ngay)
-1. ✅ Hạ default model `mistral-large-latest` → `mistral-medium-latest` (`config.py` + `.env.example`) — đã làm 2026-06-18.
-2. Thêm `langgraph` vào requirements (chuẩn bị AG-P1-03); verify API bằng introspection + pin version.
-3. Makefile `deploy` Modal→Fly.io; Dockerfile giữ (port 8001).
-4. Bỏ scaffold thừa GĐ2: `app/tools/`, `app/rag/`, `app/schemas/` (giữ nếu cần) — dọn cho gọn GĐ1; thêm `app/graph/` rỗng.
-5. (provider Mistral + Langfuse + `make test-llm` cần `MISTRAL_API_KEY` đã xong ở AG-02 — không phải làm lại.)
+### AG-P1-01 — đã hoàn thành (gộp công việc các nhánh)
+1. ✅ Default model `mistral-large-latest` → `mistral-medium-latest` (`config.py` + `.env.example`).
+2. ✅ Makefile `deploy` Modal→Fly.io stub (P1-DEPLOY); `eval` → AG-P1-04. Dockerfile giữ (port 8001).
+3. ✅ Dọn scaffold GĐ2: bỏ `app/agents/` `app/tools/` `app/rag/`; thêm `app/graph/` (rỗng, cho AG-P1-03). Giữ `app/core/` `app/schemas/` `app/prompts/` `app/api/`.
+4. ✅ Provider Mistral + Langfuse + `make test-llm` (cần `MISTRAL_API_KEY`) đã verify live ở AG-02.
+5. → `langgraph` thêm ở **AG-P1-03** (khi dựng graph) để tránh dep chưa dùng.
 
 ---
 
