@@ -1,17 +1,17 @@
 # SpineXR – Agent Service Specification (`spinexr-agent`)
 
-> ⚠️ **TÀI LIỆU NÀY KHÔNG PHẢI SOURCE OF TRUTH CHO CÔNG VIỆC HIỆN TẠI (GĐ1).**
-> Dự án đã chia 2 giai đoạn — đọc **spec-phase-1.md** (GĐ1, đang làm) và **spec-phase-2.md** (GĐ2).
-> File này viết TRƯỚC khi chia giai đoạn; nhiều phần đã lỗi thời cho GĐ1:
+> ℹ️ **FILE NÀY = PHỤ LỤC CHI TIẾT KỸ THUẬT, KHÔNG phải nơi quyết định phạm vi/giai đoạn.**
+> **Cả spec-phase-1.md và spec-phase-2.md đều trỏ về file này** để lấy chi tiết: định dạng SSE event (§5.1), contract `/retrieve/similar` (§5.4), schema agent tables (§6), rate limit/token budget (§9.5), chi tiết tool/guardrail (§2, §7). Vì vậy **GIỮ** file này.
+> Nhưng nó viết TRƯỚC khi chia 2 giai đoạn → các điểm kiến trúc cấp cao đã bị **phase specs + CLAUDE.md ghi đè**:
 > - 4 mode (copilot/reasoning/clinical/workflow) → GĐ1 chỉ có 1 graph 3 node (orchestrator→synthesizer→verifier).
 > - Provider: file này ghi Anthropic → **GĐ1 dùng Mistral** (`mistral-medium-latest`; spec-phase-1 mục 5.1 đề xuất Gemini Flash nhưng user giữ Mistral — xem CLAUDE.md QĐ #1).
 > - "KHÔNG LangChain" → **GĐ1 dùng LangGraph** (spec-phase-1 mục 6.3).
 > - Deploy Modal → **GĐ1 deploy Fly.io**.
 > - Tools/Pinecone/RAG/session → tất cả là **GĐ2**.
-> Dùng file này như **tham chiếu chi tiết kỹ thuật cho GĐ2** (mô tả từng tool/guardrail). Xem [CLAUDE.md](CLAUDE.md) để biết quyết định hiện hành.
+> **Quy tắc**: phạm vi/thứ tự/quyết định theo **spec-phase-1/2 + [CLAUDE.md](CLAUDE.md)**; nơi mâu thuẫn (provider/framework/deploy/mode) → phase specs + CLAUDE.md thắng. File này chỉ tra chi tiết kỹ thuật.
 
 **Version**: 1.1 (xem Changelog cuối file)
-**Trạng thái**: Superseded cho GĐ1 bởi spec-phase-1.md · tham chiếu GĐ2
+**Trạng thái**: Phụ lục tham chiếu kỹ thuật dùng chung cho GĐ1 + GĐ2 (phạm vi/quyết định: theo spec-phase-1/2 + CLAUDE.md)
 **Quan hệ với tài liệu khác**: Đây là spec bổ sung cho `spec.md` (product spec v1.0 MVP). Mọi nguyên tắc trong `spec.md` vẫn có hiệu lực, đặc biệt mục 1.3 (Disclaimer bắt buộc) và mục 9.3 (Security).
 **Repos liên quan**: `SpineXR-frontend` · `SpineXR-backend` · `SpineXR-ai` · `SpineXR-agent` (repo MỚI — tài liệu này định nghĩa nó)
 
