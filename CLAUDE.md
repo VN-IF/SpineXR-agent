@@ -8,9 +8,9 @@ LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Suppo
 
 ## Specs (thứ tự ưu tiên cho GĐ1)
 
-- **[spec-phase-1.md](spec-phase-1.md)** — ⭐ SOURCE OF TRUTH cho công việc HIỆN TẠI. Đọc mục tương ứng trước mỗi ticket. *(⚠️ user cần thêm bản sạch vào repo — bản dán ban đầu bị lỗi encoding.)*
-- **[spec-phase-2.md](spec-phase-2.md)** — định hướng GĐ2 (đọc để không vẽ kiến trúc chặn đường GĐ2, nhưng KHÔNG implement). *(⚠️ cần thêm bản sạch.)*
-- **[spec-agent.md](spec-agent.md)** — tài liệu agent chi tiết, viết TRƯỚC khi chia 2 giai đoạn. ⚠️ Nhiều phần (4 mode copilot/reasoning/clinical/workflow, tools, deploy Modal, Anthropic) là **GĐ2 hoặc đã lỗi thời** — KHÔNG theo cho GĐ1. Dùng như tham chiếu chi tiết kỹ thuật từng tool/guardrail ở GĐ2.
+- **[spec-phase-1.md](spec-phase-1.md)** — ⭐ SOURCE OF TRUTH cho công việc HIỆN TẠI (phạm vi + thứ tự ticket GĐ1). Đọc mục tương ứng trước mỗi ticket.
+- **[spec-phase-2.md](spec-phase-2.md)** — định hướng GĐ2 (đọc để không vẽ kiến trúc chặn đường GĐ2, nhưng KHÔNG implement).
+- **[spec-agent.md](spec-agent.md)** — **phụ lục chi tiết kỹ thuật dùng chung**: cả 2 phase spec trỏ về đây cho SSE format (§5.1), contract `/retrieve/similar` (§5.4), schema agent tables (§6), limits (§9.5), chi tiết tool/guardrail (§2, §7). ⚠️ Các điểm kiến trúc cấp cao (4 mode, Modal, Anthropic, "KHÔNG LangChain") đã bị phase specs + file này ghi đè — phạm vi/quyết định theo phase specs + CLAUDE.md, file này chỉ tra chi tiết.
 - **Product spec**: `../SpineXR-frontend/spec.md` (mục 4.2 = schema result_json, mục 12 = 7 lesion classes).
 - **Tiến độ**: [TICKETS.md](TICKETS.md) — cập nhật khi ticket xong.
 
