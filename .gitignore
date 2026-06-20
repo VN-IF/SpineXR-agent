@@ -22,3 +22,6 @@ htmlcov/
 .DS_Store
 .vscode/
 .idea/
+
+# Claude Code local session settings (auto-recorded permissions, not curated)
+.claude/

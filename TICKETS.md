@@ -11,7 +11,7 @@
 | Ticket | Repo | Mô tả | Deps | Trạng thái |
 |---|---|---|---|---|
 | AG-01 | agent | Scaffold repo: cấu trúc mục 4, app factory, config, /health, Dockerfile, Makefile, ruff+pytest | — | ✅ 2026-06-11 |
-| AG-02 | agent | LLM client (**Mistral**) + Langfuse tracing | AG-01 | ⬜ |
+| AG-02 | agent | LLM client (**Mistral**) + Langfuse tracing | AG-01 | ✅ 2026-06-13 |
 | AG-03 | agent | Backend client (httpx+tenacity) + safety core (disclaimer, injection check) | AG-01 | ⬜ |
 | BE-AG-01 | backend | Alembic migration 3 bảng: agent_sessions, agent_messages, agent_tool_calls | — | ⬜ |
 | BE-AG-02 | backend | core/agent_client.py + SSE proxy helper + agent_service skeleton | BE-AG-01 | ⬜ |

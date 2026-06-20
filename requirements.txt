@@ -4,7 +4,9 @@ uvicorn[standard]>=0.30,<1.0
 pydantic>=2.7,<3.0
 pydantic-settings>=2.3,<3.0
 httpx>=0.27,<1.0
-# mistralai + langfuse arrive with AG-02; tenacity with AG-03 (1 ticket = 1 PR)
+mistralai>=1.12,<2.0       # AG-02 — pinned to 1.x: stable, conventional `from mistralai import Mistral` (2.x moved to a `mistralai.client` namespace)
+langfuse>=4.0,<5.0         # AG-02 — observation-centric v4 API (start_as_current_observation)
+# tenacity arrives with AG-03 (1 ticket = 1 PR)
 
 # ── Dev / test ────────────────────────────────────────────────────────────────
 ruff>=0.6

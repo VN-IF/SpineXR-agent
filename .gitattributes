@@ -1,0 +1,11 @@
+# Repo is developed in WSL/Linux and deployed to Linux (Modal/Docker).
+# Force LF on checkout everywhere so a Windows git autocrlf=true does not
+# rewrite the Makefile/shell/Python files with CRLF and break `make` in WSL.
+* text=auto eol=lf
+
+# Binary types: never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pt binary
+*.ico binary

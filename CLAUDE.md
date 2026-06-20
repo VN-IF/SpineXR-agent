@@ -8,10 +8,11 @@ LLM orchestration service (FastAPI, deploy Modal CPU) cho SpineXR — hệ thố
 - **Product spec**: `../SpineXR-frontend/spec.md` (mục 4.2 = schema result_json, mục 12 = 7 lesion classes).
 - **Tiến độ**: [TICKETS.md](TICKETS.md) — cập nhật khi ticket xong.
 
-## Trạng thái hiện tại (cập nhật 2026-06-11)
+## Trạng thái hiện tại (cập nhật 2026-06-13)
 
-- ✅ **AG-01** (scaffold) hoàn thành — app factory, config, /health, auth dep, Makefile, Docker, 7 tests pass.
-- ⏭️ Tiếp theo: **AG-02** (LLM client Mistral + Langfuse tracing), **AG-03** (backend client + safety core), song song bên backend: **BE-AG-01**, **BE-AG-02**. **AG-90** (CI) nên làm trong tuần 1.
+- ✅ **AG-01** (scaffold) — app factory, config, /health, auth dep, Makefile, Docker, 7 tests.
+- ✅ **AG-02** (LLM client Mistral + Langfuse tracing) — `core/llm_client.py` + `core/tracing.py`, 18 tests pass. Branch `ag/AG-02-llm-client-tracing`.
+- ⏭️ Tiếp theo: **AG-03** (backend client + safety core), song song bên backend: **BE-AG-01**, **BE-AG-02**. **AG-90** (CI) nên làm trong tuần 1.
 
 ## QUYẾT ĐỊNH QUAN TRỌNG (overrides / corrections so với spec)
 
@@ -20,6 +21,9 @@ LLM orchestration service (FastAPI, deploy Modal CPU) cho SpineXR — hệ thố
    - Model mặc định: `mistral-large-latest` (hỗ trợ function calling + streaming). Đổi model PHẢI chạy `make eval` trước (spec mục 8.1).
    - `core/llm_client.py` (AG-02) giữ abstraction provider — để có thể thêm provider khác sau mà không sửa agents/.
    - Rủi ro cần validate tại AG-12: chất lượng tiếng Việt của Mistral, độ ổn định tool-calling. Langfuse vẫn dùng bình thường (provider-agnostic).
+   - **Pin version (AG-02, verified bằng introspection)**: `mistralai>=1.12,<2.0` (KHÔNG dùng 2.x — 2.x đổi public API sang namespace lạ `from mistralai.client import Mistral`; 1.x giữ `from mistralai import Mistral` chuẩn, khớp mọi docs). `langfuse>=4.0,<5.0` (v4 observation-centric: `start_as_current_observation(as_type="generation")`, không còn `start_as_current_generation`).
+   - Mistral 1.x API thật: `Mistral(api_key=...)`, `client.chat.complete_async(...)` → `resp.choices[0].message.{content,tool_calls}` + `resp.usage.{prompt_tokens,completion_tokens}`; `client.chat.stream_async(...)` (phải `await`) → async-iter các `CompletionEvent`, mỗi event `.data.choices[0].delta`. `prompt_version` → field `version` của Langfuse generation; `case_id` luôn hash (sha256[:16]), KHÔNG raw.
+   - `core/tracing.py` no-op khi thiếu LANGFUSE keys → dev/CI chạy không cần account. `make test-llm` cần MISTRAL_API_KEY; nếu set thêm LANGFUSE_* thì test live phát trace thật để verify thủ công.
    - GDPR: Mistral là công ty EU (data processing EU) — điểm cộng; ghi rõ data flow trong README (AG-92), kiểm tra option zero-retention theo plan.
 2. **Backend auth ĐÃ là JWT thật** — spec mục 1.3 nói "auth đang stub" là thông tin CŨ. Không ảnh hưởng agent (chỉ phụ thuộc dependency `get_current_user()`), nhưng đừng code theo giả định stub.
 3. **Authz convention của backend** (mọi ticket BE-AG-* phải theo, xem `../SpineXR-backend/CLAUDE.md`): 403 = chặn cấp endpoint (vd non-admin gọi /v1/admin/*); 404 = resource thuộc user khác (không leak ID tồn tại); cross-user access log WARNING.
@@ -40,8 +44,9 @@ make eval       # eval suite — có từ AG-12
 make deploy     # Modal — có từ AG-91
 ```
 
-- Windows: chạy `make` qua **Git Bash** (choco make có sẵn trên máy dev). PowerShell chạy được các target không cần env-prefix.
-- Python local 3.12 OK (`requires-python >=3.11`); Docker image pin 3.11.
+- **Môi trường dev = WSL Ubuntu** (Python 3.12.3). Repo nằm trên ổ Windows, truy cập qua `/mnt/d/.../SpineXR-agent`; `.venv` là venv **Linux** (`.venv/bin`, KHÔNG phải `.venv/Scripts`). Chạy `make` trong WSL.
+- Makefile auto-detect OS: Linux/WSL bootstrap bằng `python3` (Ubuntu không có alias `python`), Windows bằng `python`; `VENV_BIN` chọn `bin` vs `Scripts` tương ứng. Nếu lỡ tạo venv Windows trên path này → xoá (`.venv`) rồi `make setup` lại trong WSL.
+- Python 3.12 OK (`requires-python >=3.11`); Docker image pin 3.11.
 
 ## Quy trình ticket
 
