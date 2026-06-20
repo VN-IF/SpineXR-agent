@@ -24,6 +24,7 @@ async def chat_respond(req: ChatRequest, llm: Annotated[LLMClient, Depends(get_l
     graph = build_graph(llm)
     state = {
         "task": "chat",
+        "language": req.language,
         "result_json": req.result_json,
         "history": [m.model_dump() for m in req.history],
         "message": req.message,

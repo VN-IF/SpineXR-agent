@@ -37,10 +37,15 @@ LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Suppo
    - Checkpointer/conditional-edge của LangGraph dọn sẵn đường cho GĐ2 (5 node + session persist).
 3. **Deploy = Fly.io (Paris `cdg`)**, KHÔNG Modal (spec-phase-1 mục 3.1). `make deploy` → flyctl. Container thường trực (không scale-to-zero như Modal).
 4. **GĐ1 stateless, KHÔNG lưu gì**: agent KHÔNG persist session/message; backend gửi **full history mỗi lượt**. KHÔNG tools, KHÔNG Pinecone/RAG, KHÔNG DB của agent. (spec mục 1.3 + 2.2).
-5. **Agent chỉ nhận `{result_json, history[], message}`** — KHÔNG bao giờ nhận ảnh (spec mục 3.2, 6.3). Ảnh chỉ đi browser→backend→YOLO rồi discard.
+5. **Agent chỉ nhận `{result_json, history[], message, language}`** — KHÔNG bao giờ nhận ảnh (spec mục 3.2, 6.3). Ảnh chỉ đi browser→backend→YOLO rồi discard. `language` (vi/en/fr) do backend gửi — xem QĐ #9. ⚠️ Backend (BE-P1-05) phải thêm `language` khi dispatch sang `/v1/chat/respond` + `/v1/report/generate`.
 6. **Backend GĐ1 = luồng ephemeral `/v1/trial/*`** (KHÔNG dùng bảng cases/uploads/inference_runs — để GĐ2). Backend gọi agent qua `/v1/chat/respond` (SSE) + `/v1/report/generate`. Service-token auth (backend→agent) **giữ** (`verify_service_token`).
 7. **Port dev = 8001** (backend 8000, frontend 3000) — giữ.
 8. **De-id & PII**: de-identification ảnh làm **phía client** (frontend, bắt buộc GĐ1). PII detector + redaction chat input làm ở **backend** (`core/deid_detector.py`, `core/redaction.py` — ticket BE-P1-01/02), KHÔNG ở agent. Agent vẫn enforce safety/guardrails ở output.
+9. **Đa ngôn ngữ = Anh/Việt/Pháp** (user chốt 2026-06-18 — **override** spec-phase-1 mục 5/8 "output tiếng Việt 100%", vì dự án có 3 nhóm bác sĩ vi/en/fr). Cơ chế: **backend gửi field `language` (vi/en/fr)** trong request (default `vi`); agent KHÔNG tự đoán (trừ khi quyết định lại). Cài đặt:
+   - `core/languages.py`: disclaimer + refusal + fallback + tên ngôn ngữ cho cả 3; `normalize_language` fallback về `vi`.
+   - Prompts (`app/prompts/`) viết **instruction bằng tiếng Anh** (meta-language), output-language + disclaimer **inject runtime** theo `language`.
+   - `safety.enforce_output(text, language)` / `ensure_disclaimer(text, language)` **language-aware** (append đúng disclaimer ngôn ngữ; chống nhầm — disclaimer EN không bị nhận là đã có disclaimer VN).
+   - Forbidden/injection **regex giữ vi+en**; phần chặn chẩn đoán/điều trị cho **tiếng Pháp dựa LLM-judge** của verifier (semantic, mọi ngôn ngữ). Hoàn thiện regex FR + golden set 3 ngôn ngữ ở **AG-P1-04**.
 
 ## Guardrails (KHÔNG THƯƠNG LƯỢNG — spec-phase-1 mục 6.3 + 8)
 
@@ -78,7 +83,7 @@ make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
 ## Conventions (khớp backend)
 
 - ruff: line-length **120**, select `E,F,I,UP`, target py311.
-- Comments/docstrings/code tiếng **Anh**; output LLM tiếng **Việt**.
+- Comments/docstrings/code + **prompt instructions** tiếng **Anh**; output LLM theo `language` request (**vi/en/fr**, xem QĐ #9).
 - pytest `asyncio_mode=auto`; mock `llm_client` trong conftest — KHÔNG gọi LLM thật trong unit tests. Live test đánh dấu `@pytest.mark.llm`, chạy bằng `make test-llm`.
 - httpx async + tenacity (3 retry, exponential backoff) cho backend/ai calls; **KHÔNG retry LLM streaming**.
 - JSON structured logging + propagate `X-Request-ID` (middleware đã có trong `app/main.py`).

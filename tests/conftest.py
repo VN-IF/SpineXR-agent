@@ -21,7 +21,7 @@ _PASS_VERDICT = '{"grounded": true, "forbidden": false, "reason": "đạt"}'
 
 class FakeLLM(LLMClient):
     """Scripted LLM. ``drafts`` are returned one-per synthesizer call; the verifier
-    prompt (contains "KIỂM CHỨNG") gets ``verdict``."""
+    prompt (contains "VERIFIER") gets ``verdict``."""
 
     def __init__(self, drafts: list[str] | None = None, verdict: str = _PASS_VERDICT) -> None:
         self.drafts = list(drafts or ["Phát hiện mẫu tại L4-L5."])
@@ -31,7 +31,7 @@ class FakeLLM(LLMClient):
 
     async def complete(self, messages, **kwargs) -> LLMResponse:
         system = " ".join(m.get("content", "") for m in messages if m.get("role") == "system")
-        if "KIỂM CHỨNG" in system:
+        if "VERIFIER" in system:
             self.verify_calls += 1
             return LLMResponse(content=self.verdict, finish_reason="stop")
         self.synth_calls += 1

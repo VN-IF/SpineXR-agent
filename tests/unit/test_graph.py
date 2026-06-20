@@ -71,3 +71,12 @@ async def test_report_task_generates_draft() -> None:
     result = await graph.ainvoke({"task": "report", "result_json": RESULT_JSON, "history": [], "message": ""})
     assert "L3" in result["final"]
     assert has_disclaimer(result["final"])
+
+
+async def test_chat_uses_target_language_disclaimer() -> None:
+    from app.core.languages import DISCLAIMERS
+
+    fake = FakeLLM(drafts=["Sténose du canal détectée en L4-L5 (confiance 0.87)."])
+    result = await _run(fake, language="fr", message="Expliquez ce résultat.")
+    assert DISCLAIMERS["fr"] in result["final"]
+    assert has_disclaimer(result["final"], "fr")

@@ -21,5 +21,7 @@ router = APIRouter(tags=["agent"])
 @router.post("/v1/report/generate", dependencies=[Depends(verify_service_token)])
 async def report_generate(req: ReportRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]) -> ReportResponse:
     graph = build_graph(llm)
-    result = await graph.ainvoke({"task": "report", "result_json": req.result_json, "history": [], "message": ""})
+    result = await graph.ainvoke(
+        {"task": "report", "language": req.language, "result_json": req.result_json, "history": [], "message": ""}
+    )
     return ReportResponse(text=result.get("final", ""), verdict=result.get("verdict", {}))

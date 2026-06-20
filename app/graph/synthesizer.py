@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 
+from app.core.languages import DEFAULT_LANGUAGE, DISCLAIMERS, LANGUAGE_NAMES, normalize_language
 from app.core.llm_client import LLMClient
 from app.graph.state import AgentState
 from app.prompts import load_prompt
@@ -24,6 +25,15 @@ def _system_prompt(task: str) -> str:
     return f"{guardrails}\n\n---\n\n{role}"
 
 
+def _language_directive(language: str) -> str:
+    language = normalize_language(language)
+    name = LANGUAGE_NAMES[language]
+    return (
+        f"OUTPUT LANGUAGE: {name}. The ENTIRE response MUST be written in {name}.\n"
+        f"End the response with EXACTLY this disclaimer line, verbatim:\n{DISCLAIMERS[language]}"
+    )
+
+
 def _revision_note(state: AgentState) -> str | None:
     verdict = state.get("verdict")
     if state.get("revision", 0) > 0 and verdict and not verdict.get("passed", True):
@@ -36,6 +46,7 @@ async def synthesizer(state: AgentState, llm: LLMClient) -> dict:
     task = state.get("task", "chat")
     messages: list[dict[str, str]] = [
         {"role": "system", "content": _system_prompt(task)},
+        {"role": "system", "content": _language_directive(state.get("language", DEFAULT_LANGUAGE))},
         {"role": "system", "content": _data_block(state.get("result_json", {}))},
     ]
 

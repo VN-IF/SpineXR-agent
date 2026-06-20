@@ -6,9 +6,12 @@ the new message — never an image (spec §3.2).
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+# Output language requested by the backend (project serves vi/en/fr doctors).
+Language = Literal["vi", "en", "fr"]
 
 
 class ChatMessage(BaseModel):
@@ -20,10 +23,12 @@ class ChatRequest(BaseModel):
     result_json: dict[str, Any]
     history: list[ChatMessage] = Field(default_factory=list)
     message: str
+    language: Language = "vi"
 
 
 class ReportRequest(BaseModel):
     result_json: dict[str, Any]
+    language: Language = "vi"
 
 
 class ReportResponse(BaseModel):

@@ -64,3 +64,26 @@ def test_report_generate_requires_service_token(make_agent_client) -> None:
     client = make_agent_client(FakeLLM())
     res = client.post("/v1/report/generate", json={"result_json": RESULT_JSON})
     assert res.status_code == 401
+
+
+def test_chat_respond_french_returns_french_disclaimer(make_agent_client) -> None:
+    fake = FakeLLM(drafts=["Sténose du canal détectée en L4-L5 (confiance 0.87)."])
+    client = make_agent_client(fake)
+    res = client.post(
+        "/v1/chat/respond",
+        headers=AUTH,
+        json={"result_json": RESULT_JSON, "history": [], "message": "Expliquez.", "language": "fr"},
+    )
+    assert res.status_code == 200
+    answer = _streamed_text(res.text)
+    assert "diagnostic médical" in answer  # French disclaimer marker
+
+
+def test_chat_respond_rejects_unknown_language(make_agent_client) -> None:
+    client = make_agent_client(FakeLLM())
+    res = client.post(
+        "/v1/chat/respond",
+        headers=AUTH,
+        json={"result_json": RESULT_JSON, "history": [], "message": "hi", "language": "de"},
+    )
+    assert res.status_code == 422

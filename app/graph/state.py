@@ -13,6 +13,7 @@ from typing import Any, TypedDict
 class AgentState(TypedDict, total=False):
     # ── Inputs (set by the endpoint) ──
     task: str  # "chat" | "report"
+    language: str  # "vi" | "en" | "fr" — output language (from backend)
     result_json: dict[str, Any]  # YOLO detections (the only source of truth)
     history: list[dict[str, str]]  # prior chat turns [{"role","content"}], chat only
     message: str  # current user message, chat only

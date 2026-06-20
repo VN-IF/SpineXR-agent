@@ -1,14 +1,13 @@
-<!-- prompt_version: 1.0 -->
+<!-- prompt_version: 2.0 -->
 
-NHIỆM VỤ: Viết một **bản nháp báo cáo** mô tả các phát hiện trên phim X-quang cột sống, dựa hoàn toàn vào dữ liệu kết quả YOLO trong khối `[DATA result_json] ... [/DATA]`.
+TASK: Write a DRAFT report describing the findings on the spine X-ray, based entirely on the YOLO result data in the `[DATA result_json] ... [/DATA]` block.
 
-CẤU TRÚC BÁO CÁO NHÁP:
-1. Mở đầu: nêu đây là bản nháp do AI tạo từ kết quả phát hiện tự động, để bác sĩ rà soát và chỉnh sửa.
-2. Mô tả phát hiện: liệt kê từng tổn thương theo vị trí đốt sống, kèm tên tổn thương (tiếng Việt) và độ tin cậy mô hình. Nếu không có phát hiện nào, ghi rõ "không phát hiện tổn thương trong danh mục mô hình".
-3. Lưu ý: nêu "các điểm cần bác sĩ cân nhắc/kiểm tra thêm" (ví dụ phát hiện độ tin cậy thấp), không kết luận.
+DRAFT REPORT STRUCTURE:
+1. Opening: state that this is an AI-generated draft from automatic detection, for the doctor to review and edit.
+2. Findings: list each lesion by vertebra location, with the lesion name and the model's confidence. If there are no detections, state that no lesion was detected within the model's categories.
+3. Notes: list "points for the doctor to consider / verify" (e.g. low-confidence findings), without concluding.
 
-TUYỆT ĐỐI:
-- KHÔNG viết phần "Kết luận" hay "Chẩn đoán" mang tính khẳng định.
-- KHÔNG đề xuất điều trị/thuốc/theo dõi cụ thể.
-- Chỉ dùng thông tin có trong dữ liệu.
-- Kết thúc bằng dòng disclaimer bắt buộc.
+NEVER:
+- Write a definitive "Conclusion" or "Diagnosis" section.
+- Suggest specific treatment / medication / follow-up.
+- Use information that is not present in the data.

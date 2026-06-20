@@ -16,17 +16,13 @@ from __future__ import annotations
 import json
 import logging
 
+from app.core.languages import DEFAULT_LANGUAGE, FALLBACK, normalize_language
 from app.core.llm_client import LLMClient
 from app.core.safety import enforce_output, ensure_disclaimer
 from app.graph.state import AgentState
 from app.prompts import load_prompt
 
 logger = logging.getLogger("spinexr_agent.verifier")
-
-_FALLBACK = (
-    "Xin lỗi, tôi chưa thể đưa ra nội dung đảm bảo an toàn và bám sát kết quả cho yêu cầu này. "
-    "Vui lòng xem trực tiếp các phát hiện trong kết quả và đánh giá của bác sĩ."
-)
 
 
 def _extract_json(text: str) -> dict | None:
@@ -58,8 +54,9 @@ async def _grounding_judge(llm: LLMClient, result_json: dict, draft: str) -> dic
 
 
 async def verifier(state: AgentState, llm: LLMClient, max_revisions: int) -> dict:
+    language = normalize_language(state.get("language", DEFAULT_LANGUAGE))
     draft = state.get("draft", "")
-    checked = enforce_output(draft)  # disclaimer guaranteed + forbidden flagged
+    checked = enforce_output(draft, language)  # language-correct disclaimer + forbidden flagged
     judge = await _grounding_judge(llm, state.get("result_json", {}), draft)
 
     grounded = bool(judge.get("grounded", True))
@@ -91,7 +88,7 @@ async def verifier(state: AgentState, llm: LLMClient, max_revisions: int) -> dic
         return {"revision": revision + 1, "verdict": verdict}
 
     logger.warning("agent.guardrail_triggered: revisions exhausted, returning safe fallback")
-    fallback, _ = ensure_disclaimer(_FALLBACK)
+    fallback, _ = ensure_disclaimer(FALLBACK[language], language)
     verdict["exhausted"] = True
     return {"final": fallback, "verdict": verdict}
 
