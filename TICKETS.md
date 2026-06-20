@@ -14,7 +14,7 @@
 | Ticket | Mô tả | Deps | Trạng thái |
 |---|---|---|---|
 | **AG-P1-01** | Scaffold + health + config + **LLM client (Mistral)** + Langfuse. AC: `make dev`, `/health` ok, stream response thật (`@llm`), trace lên Langfuse; provider abstraction. | — | ✅ 2026-06-18 (gộp AG-01 + AG-02 + realign GĐ1: default `mistral-medium-latest`, deploy→Fly.io, dọn scaffold, thêm `app/graph/`). `langgraph` để AG-P1-03. |
-| **AG-P1-02** | Safety core `core/safety.py`: disclaimer enforce (append nếu thiếu) + forbidden-pattern check. AC: unit test mỗi rule; thiếu disclaimer → tự append + log. | AG-P1-01 | ⬜ |
+| **AG-P1-02** | Safety core `core/safety.py`: disclaimer enforce (append nếu thiếu) + forbidden-pattern check. AC: unit test mỗi rule; thiếu disclaimer → tự append + log. | AG-P1-01 | ✅ 2026-06-18 — `enforce_output` (disclaimer auto-append + flag forbidden), `check_input` (prompt-injection); 20 unit test. ⚠️ user review forbidden patterns. |
 | **AG-P1-03** | Graph gọn (LangGraph) + endpoints. `orchestrator→synthesizer→verifier` (loop có giới hạn); `prompts/` đầy đủ (guardrails, system_chat, system_report, system_verifier); `POST /v1/chat/respond` (SSE), `POST /v1/report/generate`. AC: result_json mẫu 3 lesion → chat đúng tiếng Việt + disclaimer; báo cáo sinh được; verifier chặn khẳng định chẩn đoán (adversarial). | AG-P1-02 | ⬜ |
 | **AG-P1-04** | Eval gọn. Golden set ~20 case (chat + report); judge safety/disclaimer/grounding; `make eval`. AC: safety 100%, grounding ≥95%. | AG-P1-03 | ⬜ |
 
