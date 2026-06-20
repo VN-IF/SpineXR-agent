@@ -25,3 +25,6 @@ htmlcov/
 
 # Claude Code local session settings (auto-recorded permissions, not curated)
 .claude/
+
+# Eval run artifacts (timestamped reports; keep the dir via .gitkeep)
+evals/reports/*.md

@@ -33,8 +33,8 @@ test:                ## Run tests (LLM-marked tests are skipped by default)
 test-llm:            ## Integration tests against the real LLM (needs MISTRAL_API_KEY)
 	RUN_LLM_TESTS=1 $(PY) -m pytest -v -m llm
 
-eval:                ## Eval suite (spec-phase-1 section 8) — implemented in ticket AG-P1-04
-	@echo "make eval: eval harness not implemented yet — arrives with ticket AG-P1-04."
+eval:                ## Eval suite (spec-phase-1 §8) — run the agent over the golden set (needs MISTRAL_API_KEY)
+	$(PY) -m evals.runners.run_eval
 
 deploy:              ## Fly.io deploy (Paris cdg) — implemented in ticket P1-DEPLOY
 	@echo "make deploy: Fly.io (flyctl) deploy not wired yet — arrives with ticket P1-DEPLOY."
