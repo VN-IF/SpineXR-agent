@@ -8,7 +8,7 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.api import health
+from app.api import chat, health, report
 from app.config import get_settings
 
 logger = logging.getLogger("spinexr_agent")
@@ -69,6 +69,8 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
     app.include_router(health.router)
+    app.include_router(chat.router)
+    app.include_router(report.router)
     return app
 
 

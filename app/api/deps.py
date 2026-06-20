@@ -1,7 +1,7 @@
-"""Auth dependencies for backend → agent calls (spec section 5.2).
+"""Dependencies for the agent endpoints (spec-phase-1 §5.2 / §6.3).
 
-Every agent endpoint (copilot, reasoning, chat, workflow) must depend on
-``verify_service_token``. Only /health is public.
+Every agent endpoint (chat, report) must depend on ``verify_service_token``.
+Only /health is public. ``get_llm_client`` is a seam tests override with a fake.
 """
 
 import secrets
@@ -11,8 +11,14 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import Settings, get_settings
+from app.core.llm_client import LLMClient, build_llm_client
 
 _bearer = HTTPBearer(auto_error=False)
+
+
+def get_llm_client(settings: Annotated[Settings, Depends(get_settings)]) -> LLMClient:
+    """Build the configured LLM client. Overridden in tests with a fake (no network)."""
+    return build_llm_client(settings)
 
 
 async def verify_service_token(
