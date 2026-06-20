@@ -1,42 +1,51 @@
 # SpineXR Agent Service
 
 LLM orchestration service for the SpineXR clinical decision support system.
-Provides four agent modes over the existing YOLO inference results: **copilot**
-(explain results in Vietnamese), **reasoning** (analysis with similar cases +
-medical guidelines RAG), **clinical** (case-scoped multi-turn chat), and
-**workflow** (suggestion-only triage hints).
+
+**Currently building Phase 1 (Trial)** — a lean agent for Vietnamese doctors to
+trial the tool, deployed in the EU. A single 3-node graph
+(`orchestrator → synthesizer → verifier`, built on **LangGraph**) does two
+things over the YOLO inference JSON: **chat** (explain detections in Vietnamese)
+and **draft report** generation. It is stateless, never receives images, and
+stores nothing.
 
 > ⚠️ All agent output is advisory only and ends with a mandatory disclaimer —
-> the physician retains full diagnostic responsibility.
+> the physician retains full diagnostic responsibility. Phase 1 stores no
+> patient data: the agent receives only the result JSON + chat history + the new
+> message (no images).
 
-## Architecture
+Phase 2 (full multi-agent, tools, Pinecone/RAG, persistent sessions) is out of
+scope for now — see `spec-phase-2.md`.
+
+## Architecture (Phase 1)
 
 ```
-SpineXR-frontend (Next.js)
-       │  REST + SSE
-SpineXR-backend (FastAPI + PostgreSQL)        ←── sole orchestrator
-       │  ├──► SpineXR-ai     (Modal GPU)  : YOLO + embeddings + Pinecone
-       │  └──► SpineXR-agent  (Modal CPU)  : LLM orchestration  ←── this repo
-       │              └──► calls backend internal API for data
+SpineXR-frontend (Next.js, doctor in VN)
+       │  client-side de-identification → upload (JPEG/PNG only)
+SpineXR-backend (FastAPI, EU)          ←── ephemeral /v1/trial/* flow, stores nothing
+       │  ├──► SpineXR-ai     (Modal GPU)   : YOLO → result JSON (image discarded)
+       │  └──► SpineXR-agent  (Fly.io, EU)  : chat + report  ←── this repo
 ```
 
-The frontend never calls this service directly. The backend dispatches
-requests (auth: `AGENT_SERVICE_TOKEN`) and proxies SSE streams back.
+The frontend never calls this service directly. The backend dispatches requests
+(auth: `AGENT_SERVICE_TOKEN`) and proxies the SSE stream back.
 
-- Full spec: [spec-agent.md](spec-agent.md) · Progress: [TICKETS.md](TICKETS.md) · Working notes: [CLAUDE.md](CLAUDE.md)
-- LLM provider: **Mistral** (`mistral-large-latest` by default) via the official `mistralai` SDK — no LangChain.
+- Operative spec: **spec-phase-1.md** · Progress: [TICKETS.md](TICKETS.md) · Working notes: [CLAUDE.md](CLAUDE.md)
+- LLM provider: **Mistral** (`mistral-medium-latest` by default) via the provider
+  abstraction in [core/llm_client.py](app/core/llm_client.py) — kept after a pricing
+  check (medium ≈ Gemini Flash price + Mistral is an EU company). Framework: **LangGraph**.
 
 ## Setup
 
 ```bash
 git clone <repo-url> && cd SpineXR-agent
-make setup                 # venv + dependencies
+make setup                 # venv + dependencies (WSL: uses python3)
 cp .env.example .env       # fill in MISTRAL_API_KEY etc.
 make dev                   # http://localhost:8001 (backend owns :8000)
 curl http://localhost:8001/health   # → {"status":"ok","env":"development"}
 ```
 
-On Windows run `make` from Git Bash (same convention as `spinexr-backend`).
+Dev environment is **WSL Ubuntu** (Linux venv at `.venv/bin`); run `make` from WSL.
 
 ## Development
 
@@ -45,9 +54,12 @@ make lint       # ruff check + format check (CI gate)
 make format     # auto-fix
 make test       # pytest — LLM-marked tests skipped
 make test-llm   # real-LLM integration tests (needs MISTRAL_API_KEY)
-make eval       # eval suite (arrives with ticket AG-12)
-make deploy     # Modal deploy (arrives with ticket AG-91)
+make eval       # eval suite (arrives with ticket AG-P1-04)
+make deploy     # Fly.io deploy (arrives with ticket P1-DEPLOY)
 ```
 
-Full runbook, GDPR data-flow documentation, and troubleshooting will be added
-in ticket AG-92.
+> ⚠️ LLM tier: free tier only for dev/test with **fake data**; real trials with
+> patient images/results require the **paid** tier (no training on your data —
+> spec-phase-1 section 5.3).
+
+README runbook + GDPR "Data Flow & Privacy" section will be expanded in P1-DOCS.
