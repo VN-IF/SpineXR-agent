@@ -2,12 +2,13 @@
 
 LLM orchestration service for the SpineXR clinical decision support system.
 
-**Currently building Phase 1 (Trial)** — a lean agent for Vietnamese doctors to
-trial the tool, deployed in the EU. A single 3-node graph
+**Currently building Phase 1 (Trial)** — a lean agent for doctors trialling the
+tool, deployed in the EU. A single 3-node graph
 (`orchestrator → synthesizer → verifier`, built on **LangGraph**) does two
-things over the YOLO inference JSON: **chat** (explain detections in Vietnamese)
-and **draft report** generation. It is stateless, never receives images, and
-stores nothing.
+things over the YOLO inference JSON: **chat** (explain detections) and **draft
+report** generation. It answers in the doctor's language — **Vietnamese, English
+or French** (request field `language`). It is stateless, never receives images,
+and stores nothing.
 
 > ⚠️ All agent output is advisory only and ends with a mandatory disclaimer —
 > the physician retains full diagnostic responsibility. Phase 1 stores no

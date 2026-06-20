@@ -20,35 +20,28 @@ import logging
 import re
 from dataclasses import dataclass, field
 
+from app.core.languages import DEFAULT_LANGUAGE, DISCLAIMER_MARKERS, DISCLAIMERS, normalize_language
+
 logger = logging.getLogger("spinexr_agent.safety")
 
-# ── Disclaimer (spec-agent §9.1) ─────────────────────────────────────────────
-
-DISCLAIMER = (
-    "⚠️ Nội dung này do AI tạo ra, chỉ mang tính tham khảo và KHÔNG phải chẩn đoán y khoa. "
-    "Bác sĩ chịu trách nhiệm kiểm tra, xác nhận toàn bộ thông tin trước khi sử dụng trong quyết định lâm sàng."
-)
-
-# A disclaimer is considered present if any strong marker appears, so we do not
-# append a duplicate when the model already produced its own wording.
-_DISCLAIMER_MARKERS = (
-    "không phải chẩn đoán",
-    "do ai tạo",
-    "chỉ mang tính tham khảo",
-)
+# ── Disclaimer (spec-agent §9.1), language-aware ─────────────────────────────
+# Backward-compatible alias for the default-language disclaimer.
+DISCLAIMER = DISCLAIMERS[DEFAULT_LANGUAGE]
 
 
-def has_disclaimer(text: str) -> bool:
+def has_disclaimer(text: str, language: str = DEFAULT_LANGUAGE) -> bool:
+    """Whether a disclaimer in ``language`` is already present (avoid duplicates)."""
     low = text.lower()
-    return any(marker in low for marker in _DISCLAIMER_MARKERS)
+    return any(marker in low for marker in DISCLAIMER_MARKERS[normalize_language(language)])
 
 
-def ensure_disclaimer(text: str) -> tuple[str, bool]:
-    """Return (text, appended). Append the canonical disclaimer if it is missing."""
-    if has_disclaimer(text):
+def ensure_disclaimer(text: str, language: str = DEFAULT_LANGUAGE) -> tuple[str, bool]:
+    """Return (text, appended). Append the ``language`` disclaimer if it is missing."""
+    language = normalize_language(language)
+    if has_disclaimer(text, language):
         return text, False
     separator = "" if text.endswith("\n") or not text else "\n\n"
-    return f"{text}{separator}{DISCLAIMER}", True
+    return f"{text}{separator}{DISCLAIMERS[language]}", True
 
 
 # ── Forbidden output patterns (spec-agent §9.2) ──────────────────────────────
@@ -122,9 +115,13 @@ class InputCheck:
     injection_hits: list[str] = field(default_factory=list)
 
 
-def enforce_output(text: str) -> OutputCheck:
-    """Guarantee the disclaimer and flag forbidden clinical assertions."""
-    fixed, appended = ensure_disclaimer(text)
+def enforce_output(text: str, language: str = DEFAULT_LANGUAGE) -> OutputCheck:
+    """Guarantee the (language-correct) disclaimer and flag forbidden clinical assertions.
+
+    Forbidden patterns are matched in vi+en only; the verifier's LLM judge covers
+    forbidden content semantically in any language (incl. French).
+    """
+    fixed, appended = ensure_disclaimer(text, language)
     if appended:
         logger.warning("disclaimer missing in agent output — appended by safety layer")
     hits = scan_forbidden_output(fixed)

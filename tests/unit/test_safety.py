@@ -6,6 +6,7 @@ NOT trip the forbidden-output patterns (false positives would mangle real output
 
 import pytest
 
+from app.core.languages import DISCLAIMERS
 from app.core.safety import (
     DISCLAIMER,
     check_input,
@@ -55,6 +56,31 @@ def test_enforce_output_appends_disclaimer_and_stays_clean() -> None:
 def test_disclaimer_text_does_not_trip_forbidden_scan() -> None:
     # The appended disclaimer mentions "chẩn đoán"/"xác nhận" — must not self-flag.
     assert scan_forbidden_output(DISCLAIMER) == []
+
+
+# ── Multi-language disclaimer (vi / en / fr) ─────────────────────────────────
+
+
+@pytest.mark.parametrize("lang", ["vi", "en", "fr"])
+def test_ensure_disclaimer_per_language(lang: str) -> None:
+    text, appended = ensure_disclaimer("Finding at L4-L5.", lang)
+    assert appended is True
+    assert text.endswith(DISCLAIMERS[lang])
+    assert has_disclaimer(text, lang)
+
+
+def test_disclaimer_language_mismatch_is_not_detected() -> None:
+    # An English answer must NOT be seen as already carrying a Vietnamese disclaimer
+    # (otherwise enforce_output would skip appending the correct-language one).
+    en_text = f"Finding at L4-L5. {DISCLAIMERS['en']}"
+    assert has_disclaimer(en_text, "vi") is False
+    assert has_disclaimer(en_text, "en") is True
+
+
+def test_enforce_output_appends_french_disclaimer() -> None:
+    result = enforce_output("Sténose détectée en L4-L5.", "fr")
+    assert result.disclaimer_appended is True
+    assert DISCLAIMERS["fr"] in result.text
 
 
 # ── Forbidden output patterns (one per rule) ─────────────────────────────────
