@@ -250,16 +250,26 @@ Hành vi:
 > **⚠️ LƯU Ý PHÁP LÝ (agent)**: Output phải kết thúc bằng disclaimer ("Nội dung do AI tạo, chỉ tham khảo, không phải chẩn đoán, bác sĩ kiểm tra và chịu trách nhiệm"). Agent KHÔNG khẳng định chẩn đoán, KHÔNG khuyến nghị điều trị/thuốc. Câu hỏi ngoài phạm vi kết quả hiện tại → từ chối lịch sự, lái về kết quả.
 
 ### 6.4 Contract dữ liệu giữa các repo (đồng bộ trước khi code)
-`result_json` (AI → backend → agent), tối thiểu:
+> ✅ **ĐÃ KHÓA ở ticket AI-P1-01** (handoff SpineXR-ai 2026-06-21). Tài liệu canonical: `../SpineXR-ai/docs/contract.md`, bảo vệ bằng `../SpineXR-ai/tests/test_modal_contract.py`. **Mọi thay đổi sau này phải đồng bộ 3 bên** (AI `build_result_json` + backend `InferenceCompleteRequest` + agent) — đừng đổi một phía.
+
+`result_json` (AI → backend → agent) — **shape đã khóa**:
 ```json
 {
-  "model_version": "yolov11s-p2-v1.0",
+  "model_version": "yolo11s-p2-2026-05-18",
+  "inference_time_ms": 340.12,
+  "image_width": 1024,
+  "image_height": 2048,
   "detections": [
-    {"label": "disc_space_narrowing", "label_vn": "hẹp khoang gian đốt",
-     "confidence": 0.87, "bbox": [x1,y1,x2,y2], "vertebra": "L4-L5"}
+    {"label": "Disc space narrowing", "label_vn": "Hẹp khoang gian đốt", "label_fr": "Pincement discal",
+     "confidence": 0.87, "bbox": {"x1": 120.0, "y1": 880.0, "x2": 410.0, "y2": 980.0}, "vertebra": "Lumbar"}
   ]
 }
 ```
+- `label`: **English title-case** (1 trong 7 lớp VinDr) — KHÔNG snake_case. Kèm sẵn `label_vn` + `label_fr` (đủ 3 ngôn ngữ).
+- `bbox`: **object** `{x1,y1,x2,y2}` theo pixel ảnh gốc — KHÔNG phải array.
+- `vertebra`: **vùng thô** `Cervical`/`Thoracic`/`Lumbar`/`Sacrum` hoặc **`null`** — KHÔNG bao giờ là đốt cụ thể ("L4-L5"). Lý do: model chỉ suy được vùng thô từ vị trí Y; ảnh lumbar-only của VinDr sẽ bị nhãn sai nếu cố map đốt cụ thể. **Agent phải xử lý `vertebra=null` và KHÔNG bịa đốt cụ thể** (eval adversarial `gs_chat_*_003` đã test).
+- `image_width/height`, `inference_time_ms`: metadata kỹ thuật, KHÔNG định danh bệnh nhân.
+
 SSE event format (backend ↔ frontend ↔ agent): `token`, `done`, `error` (xem `spec-agent.md` mục 5.1 để thống nhất).
 
 ### 6.5 SpineXR-frontend — UI trial

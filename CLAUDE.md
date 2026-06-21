@@ -95,7 +95,7 @@ make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
 
 ## Contract dữ liệu giữa các repo (spec-phase-1 mục 6.4)
 
-`result_json` (AI → backend → agent). **Shape THỰC TẾ** AI trả (đọc từ `../SpineXR-ai/src/modal_app/postprocess.py::build_result_json`, 2026-06-20):
+`result_json` (AI → backend → agent). ✅ **ĐÃ KHÓA ở AI-P1-01** (handoff 2026-06-21) — canonical: `../SpineXR-ai/docs/contract.md`, test `../SpineXR-ai/tests/test_modal_contract.py`. **Đổi contract = đồng bộ 3 bên** (AI `build_result_json` + backend `InferenceCompleteRequest` + agent), đừng đổi một phía. Shape:
 ```json
 {
   "model_version": "yolo11s-p2-2026-05-18",
@@ -110,7 +110,7 @@ make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
 ```
 - 7 lesion classes: Osteophytes, Disc space narrowing, Foraminal stenosis, Other lesions, Spondylolysthesis, Surgical implant, Vertebral collapse.
 - **AI đã có sẵn `label` (Anh) + `label_vn` + `label_fr`** → khớp đa ngôn ngữ vi/en/fr (QĐ #9).
-- ⚠️ **Khác spec ví dụ — đang chốt ở ticket AI-P1-01**: `bbox` là **object** `{x1,y1,x2,y2}` (không phải array); `vertebra` là **vùng thô** Cervical/Thoracic/Lumbar/Sacrum hoặc **`null`** (AI ghi rõ: chia tới từng đốt như "L4-L5" KHÔNG tin cậy từ vị trí Y); `label` là tên Anh "Disc space narrowing" (không snake_case); `model_version` = `yolo11s-p2-2026-05-18`. Agent **contract-tolerant** (đưa nguyên `result_json` vào prompt dạng DATA) nên chạy với format nào cũng được — nhưng đồng bộ AI↔backend↔agent trước khi nối thật.
+- Đặc điểm đã khóa: `bbox` là **object** `{x1,y1,x2,y2}` (KHÔNG array); `vertebra` là **vùng thô** Cervical/Thoracic/Lumbar/Sacrum hoặc **`null`** — KHÔNG bao giờ đốt cụ thể "L4-L5" (chia tới đốt không tin cậy từ vị trí Y; ảnh lumbar-only VinDr sẽ sai). **Agent phải xử lý `vertebra=null` + KHÔNG bịa đốt cụ thể** (eval `gs_chat_*_003` đã test). `label` là tên Anh title-case "Disc space narrowing" (không snake_case). Agent **contract-tolerant** (đưa nguyên `result_json` vào prompt dạng DATA).
 - SSE event GĐ1 gọn: `token` / `done` / `error` (spec-phase-1 mục 6.4). (GĐ2 mới thêm `tool_call_started/finished`.)
 
 ## 3 repo còn lại (cùng thư mục cha)
