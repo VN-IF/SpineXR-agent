@@ -1,0 +1,35 @@
+name: CI
+
+# Runs ruff (lint + format check) + pytest on every PR and push to main.
+# LLM-marked tests are skipped unless RUN_LLM_TESTS=1 (not set here — no
+# MISTRAL_API_KEY in CI). Reusable via workflow_call so deploy gates on it.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ruff check app tests
+      - run: ruff format --check app tests
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -v

@@ -23,9 +23,9 @@ scope for now — see `spec-phase-2.md`.
 ```
 SpineXR-frontend (Next.js, doctor in VN)
        │  client-side de-identification → upload (JPEG/PNG only)
-SpineXR-backend (FastAPI, EU)          ←── ephemeral /v1/trial/* flow, stores nothing
+SpineXR-backend (FastAPI, VPS)         ←── ephemeral /v1/trial/* flow, stores nothing
        │  ├──► SpineXR-ai     (Modal GPU)   : YOLO → result JSON (image discarded)
-       │  └──► SpineXR-agent  (Fly.io, EU)  : chat + report  ←── this repo
+       │  └──► SpineXR-agent  (same VPS)    : chat + report  ←── this repo, internal-only
 ```
 
 The frontend never calls this service directly. The backend dispatches requests
@@ -56,7 +56,7 @@ make format     # auto-fix
 make test       # pytest — LLM-marked tests skipped
 make test-llm   # real-LLM integration tests (needs MISTRAL_API_KEY)
 make eval       # eval suite (arrives with ticket AG-P1-04)
-make deploy     # Fly.io deploy (arrives with ticket P1-DEPLOY)
+make deploy     # deploy runs via GitHub Actions (push main → staging, tag v* → production)
 ```
 
 > ⚠️ LLM tier: free tier only for dev/test with **fake data**; real trials with

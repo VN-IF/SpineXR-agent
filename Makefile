@@ -36,5 +36,6 @@ test-llm:            ## Integration tests against the real LLM (needs MISTRAL_AP
 eval:                ## Eval suite (spec-phase-1 section 8) — implemented in ticket AG-P1-04
 	@echo "make eval: eval harness not implemented yet — arrives with ticket AG-P1-04."
 
-deploy:              ## Fly.io deploy (Paris cdg) — implemented in ticket P1-DEPLOY
-	@echo "make deploy: Fly.io (flyctl) deploy not wired yet — arrives with ticket P1-DEPLOY."
+deploy:              ## Deploy is driven by GitHub Actions (.github/workflows/deploy.yml) — push main/tag v*, not this target.
+	@echo "make deploy: deploy runs via GitHub Actions (push to main → staging, tag v* → production)."
+	@echo "See spinexr-backend/docs/superpowers/specs/2026-07-26-vps-deployment-design.md."

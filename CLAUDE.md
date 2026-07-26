@@ -2,7 +2,7 @@
 
 ## Repo này là gì
 
-LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Support đọc X-quang cột sống. **Đang làm GIAI ĐOẠN 1 (Trial)**: bản gọn cho **bác sĩ VN dùng thử**, deploy EU (Fly.io). Agent có 1 graph 3 node (`orchestrator → synthesizer → verifier`, dùng **LangGraph**) phục vụ 2 việc: **chat** giải thích kết quả YOLO và **viết báo cáo nháp**. Stateless, KHÔNG nhận ảnh, KHÔNG lưu gì.
+LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Support đọc X-quang cột sống. **Đang làm GIAI ĐOẠN 1 (Trial)**: bản gọn cho **bác sĩ VN dùng thử**, deploy trên VPS chung với backend + frontend (xem QĐ #3). Agent có 1 graph 3 node (`orchestrator → synthesizer → verifier`, dùng **LangGraph**) phục vụ 2 việc: **chat** giải thích kết quả YOLO và **viết báo cáo nháp**. Stateless, KHÔNG nhận ảnh, KHÔNG lưu gì.
 
 > ⚠️ **Đang ở GĐ1.** Multi-agent đầy đủ (5 node), tools, Pinecone/similar cases, RAG guidelines, chat multi-turn có session, "Phân tích sâu" → **tất cả để GĐ2**, KHÔNG làm bây giờ.
 
@@ -35,7 +35,7 @@ LLM orchestration service (FastAPI) cho SpineXR — hệ Clinical Decision Suppo
    - Graph GĐ1: `orchestrator → synthesizer → verifier → (đạt? END : quay lại synthesizer, tối đa N vòng)`. KHÔNG node retrieval/radiology, KHÔNG tool ngoài.
    - `core/llm_client` của mình **vẫn dùng trong node** — LangGraph KHÔNG ép dùng LLM wrapper của LangChain.
    - Checkpointer/conditional-edge của LangGraph dọn sẵn đường cho GĐ2 (5 node + session persist).
-3. **Deploy = Fly.io (Paris `cdg`)**, KHÔNG Modal (spec-phase-1 mục 3.1). `make deploy` → flyctl. Container thường trực (không scale-to-zero như Modal).
+3. **Deploy = VPS chung với backend + frontend** (user chốt 2026-07-26 — **override** quyết định gốc "Fly.io Paris" ở trên; spec-phase-1 mục 3.1 đã lỗi thời). Lý do đổi: agent chỉ nhận JSON đã redact (không nhận ảnh), không expose ra internet (chỉ backend gọi nội bộ qua network Docker `http://agent:8001`) → rủi ro data-residency thấp, không cần hạ tầng EU riêng; gộp vào 1 VPS cho gọn & rẻ. CI/CD: `.github/workflows/{ci,deploy}.yml` (build image → GHCR → SSH deploy, giống spinexr-backend). Chi tiết: `spinexr-backend/docs/superpowers/specs/2026-07-26-vps-deployment-design.md`. `make deploy` hiện là stub trỏ về pipeline GitHub Actions (xem Makefile) — không dùng flyctl.
 4. **GĐ1 stateless, KHÔNG lưu gì**: agent KHÔNG persist session/message; backend gửi **full history mỗi lượt**. KHÔNG tools, KHÔNG Pinecone/RAG, KHÔNG DB của agent. (spec mục 1.3 + 2.2).
 5. **Agent chỉ nhận `{result_json, history[], message, language}`** — KHÔNG bao giờ nhận ảnh (spec mục 3.2, 6.3). Ảnh chỉ đi browser→backend→YOLO rồi discard. `language` (vi/en/fr) do backend gửi — xem QĐ #9. ⚠️ Backend (BE-P1-05) phải thêm `language` khi dispatch sang `/v1/chat/respond` + `/v1/report/generate`.
 6. **Backend GĐ1 = luồng ephemeral `/v1/trial/*`** (KHÔNG dùng bảng cases/uploads/inference_runs — để GĐ2). Backend gọi agent qua `/v1/chat/respond` (SSE) + `/v1/report/generate`. Service-token auth (backend→agent) **giữ** (`verify_service_token`).
@@ -66,7 +66,7 @@ make format     # auto-fix
 make test       # pytest (test @pytest.mark.llm bị skip)
 make test-llm   # LLM test thật (cần MISTRAL_API_KEY; set RUN_LLM_TESTS=1)
 make eval       # eval suite — có từ AG-P1-04
-make deploy     # Fly.io (flyctl) — có từ P1-DEPLOY
+make deploy     # deploy chạy qua GitHub Actions (xem QĐ #3) — target này chỉ in hướng dẫn
 ```
 
 - **Môi trường dev = WSL Ubuntu** (Python 3.12.3). Repo trên ổ Windows, truy cập qua `/mnt/d/.../SpineXR-agent`; `.venv` là venv **Linux** (`.venv/bin`). Chạy lệnh: `wsl -d Ubuntu -- bash -lc "cd <path> && make ..."`.
